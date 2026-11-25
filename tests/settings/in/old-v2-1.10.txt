@@ -1,0 +1,296 @@
+# oot-first-person settings v1 (1.10.48). Head follow per action: [group <name>] sets a group, [action <name>]
+# overrides fields for one action of it (only the fields it lists). Saved, the mod reloads it (Triforce: live).
+# mode   off / full (the view on his face) / add (your view stays, his head's turn since the start is added)
+# yaw pitch roll   add: gains 0..1 (his body frame)    max   add: deg per axis, 0 = no cap
+# in out   s: ease in / exit (one continuous move back)    exit   return (to your view) / keep (stay where it looks)
+# look   full: right stick free / neck (ZL reach around his face) / lock    eye   head / body
+# up fwd side   m: eye offset in his drawn frame    smooth   0..1 share of his head's turn taken per view (1 = raw)
+
+[group roll]
+# actions: Rolling BackFlip SideStep SideStepLand SlippingDown SlippingDownLand
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group spin]
+# actions: ChargeAttack CutJumpSt CutJumpEd CutJumpLand
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group damage]
+# actions: Damage*
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group slash]
+# actions: CutS* DekuStick* WeaponEquip*
+mode = off
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group hammer]
+# actions: CutHammer* WeaponEquipOnHammer*
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group magic]
+# actions: StartDinFire ShootDinFire EndDinFire StartNayruLove ShootNayruLove EndNayruLove DemoStartFaroreWind* DemoEndFaroreWind* DemoFaroreWind*
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group bottle]
+# actions: WeaponEquipOnBottle* Bottle* DemoOutBottle* DemoDrinkBottle* DemoInsertBottle* DemoGetBottle* EvtPoseBottle*
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group chest]
+# actions: DemoOpenTreasureBox* DemoGet* FaceDemoGet* EvtGet* EvtShowItem*
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group lift]
+# actions: Lift*
+mode = off
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group throw]
+# actions: DekuNutThrow*
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group door]
+# actions: Door* BigDoor* EvtDoor*
+mode = off
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group jump]
+# actions: Jump Fall Land
+mode = off
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group swim]
+# actions: Swim* HeavySwim* LandWater*
+mode = off
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = return
+look = free
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group climb]
+# actions: Cliff* Climb* Ladder* HandClamber FootClamber
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = keep
+look = neck
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group ocarina]
+# actions: DemoOcarina*
+mode = full
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = keep
+look = lock
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group ladder]
+# actions: LadderUp LadderDown LadderWait
+mode = off
+yaw = 1
+pitch = 1
+roll = 1
+max = 0
+in = 0.15
+out = 0.4
+exit = keep
+look = neck
+eye = head
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5
+
+[group idle]
+# actions: Wait_Service_*
+mode = add
+yaw = 0.5
+pitch = 0.3
+roll = 0
+max = 0
+in = 1.5
+out = 0.6
+exit = return
+look = free
+eye = body
+up = 0
+fwd = 0
+side = 0
+smooth = 0.5

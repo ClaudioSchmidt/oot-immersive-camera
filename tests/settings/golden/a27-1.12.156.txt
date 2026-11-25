@@ -1,0 +1,2085 @@
+# oot-first-person settings v4 (1.12.76). The in-game menu (the Mod Menu, this mod's page) writes this file; it can be
+# edited by hand too (Triforce reloads it on save). [age young] / [age adult]: the sections after it are for that
+# Link only (sections before any [age] line count for both). [group <name>] = all actions of a group; [action <name>],
+# [state <name>] / [clip <name>] = one rule / body state / animation clip, only the lines it lists (the rest comes
+# from its group).
+# 1.12.8 re-centering per entry (any of these sections, only the lines set): rc_on 1 / 0, rc_when while / after,
+# rc_start / rc_again 1 / 0, rc_wait s, rc_speed % per update, rc_smooth 0..0.98, rc_level %
+# 1.12.76: Z-target / talking / after aiming / after getting up re-center = the rc_* lines of [group ztarget] /
+# [group talk] / [group aiming] / [group damage] (were ztarget_* / talk_* / aim_* / getup_* in [recenter]);
+# stick (Look limit) counts with every camera mode (v4; in older files only with glued)
+# 1.12.157: [slot young] / [slot adult] / [slot young_third] / [slot adult_third] (after [look]): a Start / Camera /
+# Link setting's value for that Link and camera mode where it differs from its line above (its key); those lines
+# hold adult Link's first person values (tp_* / third_person_fov: adult third person; *_young: young Link)
+# mode: Follows his head (normal / glued / add)
+# follow_x: Turning [%]
+# follow_y: Nodding [%]
+# follow_tilt: Tilting [%]
+# limit: At most [deg]
+# fade_in: Glide in [s]
+# glide_back: Glide back [s]
+# end_look: Look afterwards (before / head)
+# stick: Look around (free / neck / off)
+# cam_pos: Head bob (head / body)
+# cam_up: Height [cm]
+# cam_fwd: Forward [cm]
+# cam_side: Side [cm]
+# cam_tilt: Tilt up/down [deg]
+# cam_turn: Turn left/right [deg]
+# calm: Calm motion [%]
+# lean: Upper body lean [%]
+# head_turn: His head (view / animation)
+# neck_left: Neck range left [deg]
+# neck_up: Neck range up [deg]
+# neck_down: Neck range down [deg]
+# glide_start: Start softness [%]
+# glide_end: End softness [%]
+# game_camera: Game's camera (off / on)
+# steer: Steering (auto / you / game)
+# neck_right: Neck range right [deg]
+
+[types]
+# action types, both ages; only what differs from the built-in sorting. type <key> = <name>: an added
+# type; name <key> = <name>: a built-in renamed; removed = <keys>; action / state / clip <name> = <key>: moved
+# there (the most specific wins: clip, state, action). Keys as in [group <key>] and exit
+type sfe = sfe
+
+[recenter]
+# both ages. wait: s; walk_speed / walk_level: deg per update at 90 deg off; other speed: share of the gap per
+# update (0 = off); smooth 0..1 (0 = none); level 0..1 (how far the pitch goes back to level); start / again 1 = on
+# *_horse: the same on the horse (a file without them: as on ground); ride_lean: deg the view looks toward the
+# stick on the horse at full stick (0 = off)
+walk_wait = 1.3
+walk_start_wait = 1.5
+walk_fade = 1
+walk_speed = 3
+walk_smooth = 0.75
+walk_level = 1.5
+tp_walk_wait = 1.3
+tp_walk_fade = 1
+tp_walk_speed = 2
+tp_walk_smooth = 0.75
+tp_walk_level = 1.5
+walk_again = 1
+entry_cancel = 3
+walk_align = 1
+walk_align_ease = 0.5
+walk_wait_horse = 1.3
+walk_fade_horse = 1
+walk_speed_horse = 3
+walk_smooth_horse = 0.75
+walk_level_horse = 1.5
+tp_walk_wait_horse = 1.3
+tp_walk_fade_horse = 1
+tp_walk_speed_horse = 3
+tp_walk_smooth_horse = 0.75
+tp_walk_level_horse = 1.5
+ride_lean = 45
+tp_ride_lean = 0
+ride_lean_ease = 0.4
+zl_face = 1
+ztarget_pitch_offset = 10
+
+[buttons]
+# both ages. name = buttons trigger seconds pc_key. buttons: one or two of A B X Y L3 R3 L R ZL ZR Plus Minus
+# Left Up Right Down joined by + (L3+R3); trigger tap / double / hold; seconds: hold time or double-tap window;
+# pc_key: Windows virtual-key number (36 = Home), 0 = none. walk: buttons may be none; hold = walk while held (seconds
+# unused), tap / double = off -> [move] walk_speed -> walk_speed_2 (when added) -> off.
+# sprint: the same (tap / double: on until he stops or does something else); sprint going on ends the walk,
+# walk pressed during a sprint ends it and walks at walk_speed
+# zoom: the camera distance, its buttons held + the right stick up / down (buttons may be none; trigger and pc_key
+# unused); seconds: the stick pushed in that long at the shortest distance goes to first person
+first_person = R3 hold 0.8 0
+menu = R3 double 0.35 36
+walk = none hold 0.35 0
+sprint = none tap 0.35 0
+zoom = none hold 0.5 0
+
+[view]
+# both ages. mode: immersive (through his eyes or the mod's camera behind him: the button / zoom switch) /
+# original (the game's camera; first person while aiming or by the button) / game_camera (the mod's first person
+# only by the button); older files: first_person / third_person / always / toggle_aim. aim_first_person: 1 = aiming
+# (no ZL) goes to first person in original / immersive. third_person_dist / _height / _side: m behind / above
+# his eye / right (- left) (adult; _young: young Link's), third_person_fov: deg; third_person_game_eye: 1 = the game hears / places its camera at
+# his eye in third person (test); third_person_tilt: deg (+ up); third_person_walls / _follow: 1 = stop at walls /
+# follow behind while walking; third_person_lag: 0..1; third_person_camera: ours (the mod's, behind him) / game (the
+# game's own, the mod's walk / turns on top); game_camera_dist: m (0 = its own) / _height / _side: m / _tilt: deg /
+# _fov: deg (0 = its own): the game's camera in third person. crosshair: aiming (the game's) / always (also a dot)
+# switch_in / switch_out: s (their curve: [look] glide_start / glide_end); head_hide: 0..1 of
+# the switch where his head disappears; crosshair_size: px; crosshair_color: red green blue opacity 0..255
+mode = immersive
+aim_first_person = 1
+third_person_dist = 2.5
+third_person_height = 0.26
+third_person_side = 0
+third_person_fov = 59
+third_person_game_eye = 0
+third_person_tilt = 0
+third_person_walls = 1
+third_person_lag = 0
+third_person_dist_young = 1.9
+third_person_height_young = 0.4
+third_person_side_young = 0
+third_person_tilt_young = 0
+third_person_camera = ours
+game_camera_dist = 0
+game_camera_height = 0
+game_camera_side = 0
+game_camera_tilt = 0
+game_camera_fov = 0
+switch_in = 0.3
+switch_out = 0.3
+head_hide = 0.65
+# exit: what ends first person in Original style (group words as in [group ...], ztarget, talk)
+exit = roll spin damage slash hammer chest swim climb ladder talk ztarget
+crosshair = always
+crosshair_size = 5
+# zoom_speed: m/s, the stick changing the camera distance; zoom_wheel: 1 = the mouse wheel changes it, zoom_wheel_step:
+# m per notch; zoom_first_person: 1 = all the way in goes to first person (out leaves it); zoom_min / zoom_max: m;
+# zoom_stick: % of the right stick's way down that leaves first person (the zoom itself starts at once)
+zoom_speed = 3
+zoom_wheel = 1
+zoom_first_person = 1
+zoom_wheel_step = 0.3
+zoom_min = 1
+zoom_max = 6
+zoom_stick = 50
+crosshair_color = 255 255 255 204
+# menu_input: 1 = the controller keeps playing the game while the menu is open, 0 = the game gets no input
+menu_input = 1
+# menu_advanced: 1 = the menu shows its Advanced rows
+menu_advanced = 0
+# menu_link_views: 1 = a menu edit sets First and Third Person alike (header: Camera Mode, Apply to both)
+menu_link_views = 1
+# menu_same_links: 1 = a menu edit sets young and adult Link alike (header: Link, Apply to both)
+menu_same_links = 1
+# menu_debug: 1 = the menu shows its Debug tab
+menu_debug = 1
+# menu_demo: 1 = the Debug tab's ImGui demo window open
+menu_demo = 0
+# menu_size: % (75..300), the menu's text and rows; 150 = default
+menu_size = 150
+
+[move]
+# both ages. back_speed: % of the left stick's push in first person while it points back (not ZL / Z-target);
+# back_angle: deg, the cone around straight back where back_speed applies in full (it fades to 100 % at the side);
+# walk_speed: % of the push while the walk button ([buttons] walk) is on. 100 = unchanged; walk_speed_2: the
+# walk button's second speed (tap / double), 0 = not added; walk_speed_3 unused
+# walk_ease: s, a walk start turns the body from the view to the walk direction
+# body_turn: deg, how far the walking body turns from the view at most (the neck's reach; 0 = always faces the view)
+# body_swing: deg/s, how fast the body swings over when the stick passes the side (forward <-> backwards)
+# body_follow_time: s, walking, his body catches up with a turn of the view (0 = at once); backwards_from: deg of
+# stick angle from forward where he walks backwards (90 = side)
+back_speed = 65
+back_angle = 90
+walk_speed = 50
+walk_speed_2 = 0
+walk_speed_3 = 0
+walk_ease = 0.4
+body_turn = 70
+body_swing = 360
+body_follow_time = 0.3
+backwards_from = 105
+# snap_to_target: 1 = the game's own: his attacks turn him toward a nearby enemy; 0 = off
+snap_to_target = 0
+# feature_*: the views each one works in: first_person (through his eyes, any View), third_person (camera behind
+# him), none. walk_backwards: stick back = backwards facing the view; head_turn / body_turn: turn to your look;
+# recenter: the view follows where he walks; mouse_aim: the mouse turns the aim
+feature_walk_backwards = first_person
+feature_head_turn = first_person
+feature_body_turn = first_person third_person
+feature_recenter = first_person third_person
+feature_mouse_aim = first_person third_person
+
+[look]
+# both ages. fov: deg; look_x / look_y: right stick speed 1..10 (5 = default); head_follow: 0..1, how much his
+# head moves the camera (rolls, hits, flips; 0 = never)
+fov = 70
+look_x = 5
+look_y = 5
+head_follow = 1
+# look_smoothing %: soft start / stop of the stick's turn (0 = instant); stick_dead_zone %; head_bob % (0 = steady);
+# level_horizon 1 = the view never tilts sideways; eye_height cm; head_turn_side / _up / _down deg; glide_start /
+# glide_end %: how slowly every camera glide and re-center starts / how gently it arrives (0 = full speed);
+# head_past_neck: third person, the camera past his neck's reach: 0 head stays turned, 1 looks forward, 2 looks at it
+# invert_up_down / invert_left_right: 1 = the right stick and the mouse turn the other way (every camera, aiming too)
+look_smoothing = 75
+stick_dead_zone = 15
+invert_up_down = 0
+invert_left_right = 0
+head_bob = 0
+level_horizon = 0
+eye_height = 0
+head_turn_side = 70
+head_turn_up = 85
+head_turn_down = 40
+glide_start = 0
+glide_end = 0
+head_past_neck = 2
+tp_look_x = 7
+tp_look_y = 5
+tp_look_smoothing = 75
+tp_head_bob = 100
+tp_camera_shake = 100
+tp_level_horizon = 0
+tp_glide_start = 70
+tp_glide_end = 50
+head_turn_speed = 360
+# show_head: 1 = his head drawn in third person; turn_*: the turn hold (Debug tab)
+# mouse_aim 1 / 0, mouse_aim_sens deg per count, aim_loop_*: the mouse aim loop (Debug); edit_*: the Debug tab's
+# Body edits (1 on, 0 off); log: 0 off .. 5 (4 = Record trace log, it stays on at the next start)
+game_cam_dist = 2.05
+game_cam_pitch_min = 25
+turn_time = 2
+turn_fade = 6
+turn_step = 25
+turn_stop = 1
+turn_head = 1
+turn_chain = 1
+turn_waist = 1
+turn_arms = 1
+turn_legs = 1
+turn_calm = 0.6
+aim_turn_speed = 6
+aim_shot_right = 0
+aim_shot_up = 0
+mouse_aim_sens = 0.08
+aim_loop_damping = 0.03
+aim_loop_dead = 0.3
+aim_loop_sign = -1
+aim_loop_cam = 1
+edit_root_hold = 1
+edit_hop_body = 1
+edit_hop_eye = 1
+edit_item_pose = 1
+edit_shield_shift = 1
+log = 0
+show_head = 1
+# first_person: 1 = first person on at the start; kept by itself in oot_immersive_camera_state.txt since 1.12.78
+# (written on every change); this line counts only while that file is missing
+first_person = 0
+
+
+[age young]
+# [item bow] (young: slingshot) / [item hookshot] / [item boomerang]: arm_turn / arm_tilt deg (both arms about
+# the chest, + left / + up), item_turn_x / y / z deg and item_shift_x / y / z cm (the item's own axes; the hand
+# is fixed per item since 1.12.78, a hand line is ignored). [shield]: follow_x / up / down % of the view's angle,
+# limit_* deg (<= 50), speed deg/s (0 = at once), shift_up / fwd / side cm (his right arm)
+# Other items (only the ones you added): [item <word>] with item_*, applied while he holds it:
+# bottle_drink / _catch / _out / _fill / _show, bottle, deku_stick, sword, biggoron, hammer, fishing_rod,
+# bombchu, bomb, ocarina
+[item bow]
+arm_turn = -8
+arm_tilt = 20
+item_turn_x = 0
+item_turn_y = 0
+item_turn_z = 0
+item_shift_x = 0
+item_shift_y = 0
+item_shift_z = 0
+[item hookshot]
+arm_turn = 0
+arm_tilt = 0
+item_turn_x = 0
+item_turn_y = 0
+item_turn_z = 0
+item_shift_x = 0
+item_shift_y = 0
+item_shift_z = 0
+[item boomerang]
+arm_turn = 0
+arm_tilt = 0
+item_turn_x = 0
+item_turn_y = 0
+item_turn_z = 0
+item_shift_x = 0
+item_shift_y = 0
+item_shift_z = 0
+[shield]
+follow_x = 100
+follow_up = 100
+follow_down = 100
+limit_left = 50
+limit_right = 50
+limit_up = 0
+limit_down = 50
+speed = 0
+shift_up = -6
+shift_fwd = 6
+shift_side = 0
+
+[all]
+# All actions: defaults for every group that keeps its built-in value of a line (its own value wins)
+glide_back = 0.6
+stick = neck
+rc_on = 1
+rc_speed = 20
+
+[group roll]
+# states: BackFlip Rolling SideStep SideStepLand SlippingDown SlippingDownLand WallHit
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+[state SlippingDown]
+mode = normal
+stick = off
+[state SlippingDownLand]
+stick = off
+
+[group spin]
+# states: ChargeAttack ChargeAttackReverse CutAfterLand CutJumpEd CutJumpLand CutJumpSt
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group damage]
+# states: Burning DamageL DamageLStand DamageLStandStartPose DamageM DamagePress DamageS DamageShock DamageThough DamageThoughUpper Dead DeadRagdoll Eaten Freeze FreezeBreak Grab GrabAway GrabEd GuardBreak GuardBreakNayru HorseDamage HorseDead Knockback LandDamage LandDamageStand LandDead LavaDead Paralysis SandDead UnderwaterDead WhirlpoolDead
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+rc_on = 0
+rc_when = after
+rc_start = 0
+rc_again = 0
+rc_wait = 0.3
+rc_speed = 10
+rc_smooth = 0.3
+rc_level = 100
+[state DamageLStand]
+end_look = head
+stick = off
+[state DamageS]
+mode = glued
+end_look = head
+
+[group slash]
+# states: ChargeMove ChargeWait CutAfterJumpSt CutReverse CutReverseQuick CutS1 CutS2 CutS3 CutS4 CutS5 CutSF DekuStickBurnedUpper DekuStickIgnition StepCut StepCutApproach SwordStopped WeaponEmpty WeaponEmptyUpper WeaponEquipOff WeaponEquipOffUpper WeaponEquipOn WeaponEquipOnUpper
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group hammer]
+# states: CutHammerAfter CutHammerNoGround
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group magic]
+# states: DemoEndFaroreWind DemoEndFaroreWindSetting DemoFaroreWindCancel DemoFaroreWindWarp DemoStartFaroreWind EndDinFire EndNayruLove ShootDinFire ShootNayruLove StartDinFire StartNayruLove
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group bottle]
+# states: BottleCatchSquat DemoDrinkBottle DemoDrinkBottle-Ed DemoDrinkBottle-Milk DemoDrinkBottlePoe-Ed DemoGetBottleContent DemoInsertBottle DemoInsertBottle-Ed DemoInsertBottle-Short DemoOutBottle DemoOutBottleBigPoe DemoOutBottleBigPoe-Ed DemoOutBottleBlueFire DemoOutBottleFairy DemoReadLetter DemoReadLetter-Ed EvtPoseBottle
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group chest]
+# states: DemoGet DemoGetLoop DemoGetLoop_Smile DemoGet_Smile DemoOpenBoxFront_Mini DemoOpenBoxWithKick_Mini DemoOpenTreasureBox DemoOpenTreasureBoxFront DemoOpenTreasureBoxWithKick DemoShield-Ed DemoShopEd EvtFishingCatch EvtFishingKeep EvtFishingRelease EvtGet EvtShowItemFailure EvtShowItemSuccess FaceDemoGet FaceDemoGet_Smile
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group lift]
+# states: GrabMovableObj LiftDrop LiftFail LiftPut LiftReady LiftStand LiftThrow LiftUp LiftWait PrePushWait Pull Push
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group throw]
+# states: DekuNutThrow
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group door]
+# states: BigDoorPushOpenL BigDoorPushOpenR DoorPushOpenL DoorPushOpenR DoorPushTrick EvtDoorBoss EvtDoorFailure EvtDoorJabu EvtDoorKey EvtDoorShutter
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group jump]
+# states: EvtJumpOut Fall FallSpiderWeb Jump JumpNearCriff JumpSand JumpStagger Land LandSpiderWeb ParasailGlide Slide SlideLand WallOff
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group swim]
+# states: EvtSwimTurn LandWater StepSwitchWater SwimBootsChange SwimDash SwimDive SwimDiveEnd SwimDiveEndKick SwimHangClimb SwimLockOnMove SwimLockOnWait SwimMove SwimRise SwimRiseEnd SwimRiseFast SwimStair SwimWait WaterDiveJump
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group climb]
+# states: ClamberJump CliffHold CliffHoldBack CliffHoldBackFall CliffHoldFall CliffHoldJump ClimbEd ClimbJump ClimbJumpFail ClimbMove ClimbMoveUpEd ClimbSt ClimbWait FootClamber GroundDownToWall HandClamber LadderDownEd LadderDownSt LadderJump LadderLand LadderUpEd LadderUpReadySt
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = head
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+[state CliffHold]
+stick = neck
+cam_fwd = -18
+[state CliffHoldFall]
+stick = off
+cam_fwd = -18
+[state ClimbEd]
+mode = glued
+stick = off
+cam_up = 12
+cam_fwd = -18
+cam_tilt = 0
+calm = 0
+[state FootClamber]
+mode = normal
+[state HandClamber]
+end_look = before
+stick = off
+
+[group ocarina]
+# states: DemoOcarina DemoOcarinaBreath DemoOcarinaCorrect DemoOcarinaEnd DemoOcarinaFace DemoOcarinaFaceCorrect DemoOcarinaFinger DemoOcarinaMelodyGet DemoOcarinaMelodyGetFace DemoOcarinamove_ed DemoOcarinamove_st
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = head
+stick = off
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group ladder]
+# states: LadderDown LadderUp LadderWait
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = head
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group idle]
+# states: EvtStretch
+mode = add
+follow_x = 0
+follow_y = 0
+follow_tilt = 0
+limit = 0
+fade_in = 1.5
+glide_back = 0.6
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group basic]
+# states: AimHorseLowerB AimHorseLowerBtoF AimHorseLowerF AimHorseLowerTurn BootsChange BootsChangeForRide Brake DismountHorse EvtHorseWait EvtSlowMove EvtUnbalance EvtUnsteady FishingChangeLure FishingCharge FishingShoot FishingWait HorseCourbette HorseDislike HorseFallEd HorseJumpGear3 HorseJumpGear3H HorseJumpGear3S HorseJumpGear4 HorseJumpGear4Big HorseJumpGear4H HorseJumpGear4S HorseJumpReady HorseLockOnWait HorseMove HorseMove0To3 HorseMove0To4 HorseMoveGo HorseMoveShift HorseMoveShiftBrake HorseMoveShiftGo HorseMoveSlip HorseRunBack HorseWait HorseWaitLetsgo HorseWaitTurn HoverBounceUp ItemEmpty Move MoveIceEd ResistPressure RideOnDirectHorse RideonAboveHorse RideonRunHorse RideonWaitHorse StepSwitch Turn Wait WaitAgainst WaitUnbalanced WaitUnsteady
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group aiming]
+# states: BoomerangCatch BoomerangCatchUpper BoomerangThrow BoomerangThrowUpper BowCharge BowChargeUpper BowReLoad BowReLoadUpper BowShoot BowShootUpper HoldItem HoldItemUpper HookshotAimEd HookshotCancel HookshotCatch HookshotCatchUpper HookshotHit HookshotMove HookshotMoveEd HookshotReturn HookshotReturnUpper HookshotShoot HookshotStings
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.2
+glide_back = 0.2
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 22
+cam_fwd = 0
+cam_side = 10
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 0
+rc_when = after
+rc_start = 1
+rc_again = 0
+rc_wait = 0.5
+rc_speed = 10
+rc_smooth = 0.5
+rc_level = 100
+
+[group shield]
+# states: Crouch CrouchGuard CrouchGuardFailHit CrouchLockOnMove CrouchLockOnMoveEnd GuardBeam GuardBeamHit GuardFailHit GuardNayru
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group talk]
+# states: EvtBeansPlant EvtCaution EvtEquipOnShield EvtEscaped EvtFlinch EvtFlinchLong EvtLookAround EvtLookAroundAttention EvtLookAroundAttentionUnder EvtNotice EvtSandStorm EvtStepBack EvtSurprise EvtSurpriseS EvtTalk EvtTalkHandOver EvtTalkHello EvtTalkNo EvtTalkStepBack EvtTalkSurprise EvtTalkSurpriseS EvtTalkTurn EvtTalkTurnFromWait EvtTalkWonder EvtTalkYes EvtTalkingL EvtTalkingS EvtTurn EvtTurnAroundSmall EvtTurnAroundSurprise EvtTurnAroundSurpriseCaution EvtTurnSlow EvtWait
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 1
+rc_when = while
+rc_start = 1
+rc_again = 0
+rc_wait = 1
+rc_speed = 10
+rc_smooth = 0
+rc_level = 100
+
+[group ztarget]
+# states: LockOnBrake LockOnMove LockOnTurn LockOnWait
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 0
+rc_when = while
+rc_start = 0
+rc_again = 0
+rc_wait = 1
+rc_speed = 10
+rc_smooth = 0
+rc_level = 100
+
+[group cutscene]
+# states: C03_Link_End C03_Link_Lp C03_Link_St C10_Link_End C10_Link_St C01 C02 AS-C12-Player_Adult-A-0 C11-05 C11-07 C18 C19 C01-AdultWarp C01-01 C01-Loop C03 C01_player C05 C07 C08 C11 C12 C13-1-Frore C13-1-Nayru C13-1-Power C13-2 C13-2-Frore C13-2-Nayru C13-2-Power C13-3 C13-3-Frore C13-3-Frore-1F C13-3-Power C13-4-Power C14 C14-Frore C14-Nayru C14-Power C15 C04-Player_Adult-A-0 C05-Player_Adult-A-0 C07-Player_Adult-A-0 C08-Player_Adult-A-0 C09 C10 C10_Do C01_Player C02_Player C05-1 C05-2 C05-3 C06 C01_Loop C04 C04-1 C01-02 C01_Link C02_Link C03_Link C04_LookBack C04_Turn C02-Surprise Gauntlet_Goron_Equip Smile_wait Adult_C01 Adult_C02 Adult_C03 Adult_C04 Adult_C05 Adult_C06 Adult_C07 Child_C01 Child_C02 Child_C03 Child_C04 Child_C05 Child_C06 Child_C07 C05-1-lp C05-1-st C05-2-st C09-0-st C09-1-st C12-1-st C12-3-st C12-4-st C12-5-st C14-st AS-C03-Player_Child-A-0 AS-C06-Player_Child-A-0 AS-C07-Player_Child-A-0 AS-C10-Player_Child-A-0 AS-C11-Player_Child-A-0 AS-C13-Player_Child-A-0 AS-C14-Player_Child-A-0 AS-C17-Player_Child-A-0 AS-C18-Player_Child-A-0 AS-C20-Player_Child-A-0 AS-C22-Player_Child-A-0 AS-C23-Player_Child-A-0 AS-C24-Player_Child-A-0 AS-C24_50-Player_Child-A-0 C00_Player C03_Player C04_Player C05_Player C06_Player C04_Link C05_Link C02-00 C02-01 C02-03 C03-01 C03-02 C03_Pose_Lift_Ruto C06_Loop AS-C03_00-Player_Adult-A-0 AS-C06_00-Player_Adult-A-0 AS-C07_00-Player_Adult-A-0 AS-C08_00-Player_Adult-A-0 AS-C09_00-Player_Adult-A-0 AS-C10_00-Player_Adult-A-0 AS-C11_00-Player_Adult-A-0 AS-C16_00-Player_Adult-A-0 AS-C28_00-Player_Adult-A-0 AS-C31_00-Player_Adult-A-0 AS-C33_00-Player_Adult-A-0 AS-C34_00-Player_Adult-A-0 AS-C35_00-Player_Adult-A-0 AS-C36_00-Player_Adult-A-0 AS-C37_00-Player_Adult-A-0 AS-C39_00-Player_Adult-A-0 AS-C40_00-Player_Adult-A-0 AS_C03-Player_Child-A-0 C04_Loop C04_Loop-2 C05-05 C10_0 C04_Player_Child_turn C07_Player_Turn C08_wait_eye C10_Player_Child_facial C15_DemoWaitHalf C01-LP C02-Player_Child-A-0 C01-0 C01-2 C01-Ed C01-St C05-06 C13 C16 C17 C20 C21 C08-Ocarina-Hold C08-Ocarina-Loop C12-05 C15-05 C10-Loop C01_EvtWait C10-Ocarina-Hold C10-Ocarina-Loop C14_Ocarina_Wait-Loop C15B C05-Ocarina-Loop C06-Ocarina-Hold C07-Ocarina_PlayWait-Loop C10-Ocarina_Wait-Loop C17-Demo-Wait-Half C17_Ed C17_Loop C01_Ed Ocarina_Ed Ocarina_Loop Ocarina_St C06-Adult C06-Child C01-Player_Child-A-0 C03-Player_Child-A-0 C03-Player_Child-A-0-Ed C03-Player_Child-A-0-Loop C09-Player_Child-A-0 C11-Player_Child-A-0 C13-Player_Child-A-0 C14-Player_Child-A-0 C01-Player_Adult-A-0 C12_C14_Link-Player_Adult-A-0 C15-Player_Adult-A-0 C18-Player_Adult-A-0 C19-Player_Adult-A-0 C08_Loop Wait_Loop C01_Lp C04_Lp C08_Lp C09-C14 C15_2 C15_3 C15_4 C15_5-Lp C15_5-st C17-st AS-C05-Player_Adult-A-0 C04-Player_Child-A-0 C05-Player_Child-A-0 C06-Player_Child-A-0 C07-Player_Child-A-0 C08-Player_Child-A-0 C08-Player_Child-A-0_Loop C08-Player_Child-A-1 C10-Player_Child-A-0 C12-Player_Child-A-0_Loop AS-C02_00-Player_Child-A-0 AS-C03_00-Player_Child-A-0 AS-C04_00-Player_Child-A-0 AS-C05_00-Player_Child-A-0 AS-C07_00-Player_Child-A-0 AS-C08_00-Player_Child-A-0 AS-C09_00-Player_Child-A-0 AS-C10_00-Player_Child-A-0 AS-C13_00-Player_Child-A-0 AS-C07-Player_Adult-A-0 AS-C08-Player_Adult-A-0 C03-Loop C04-Loop C02-Player_Adult-A-0 C15_LookUp_Ed C15_LookUp_Ed-1 C15_LookUp_Loop C06-end C06-st C07-Loop AS-C04-Player_Child-A-0 AS-C09-Player_Child-A-0 AS-C12-Player_Child-A-0 AS-C16-Player_Child-A-0 C01_Child_Loop C01_Child_OcaEnd C01_Child_OcaWait C01_Child_St C01_Child_end C01_Link_Loop C01_Link_St C01_Link_end C01_OcarinaWait C03_Link_Ed C03_Link_Loop C10_Link_ed C10_Link_st C01_Child_Ed C01_Child_Lp C01_Child_OW
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 0
+head_turn = view
+
+[group other]
+# states: DemoWaitHalf DemoWaitQuarter DemoWait_FooIKOff
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group sfe]
+# states:
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[clip Land_LockOn]
+mode = normal
+
+[clip Fall_SideStep]
+mode = normal
+
+[clip Stair_Run_30cm_FootL]
+mode = add
+follow_y = 0
+
+[clip Cliff_ClimbBack_Ed]
+stick = off
+cam_up = 5
+cam_fwd = -15
+cam_tilt = 20
+
+[clip DekuStick_Attack_Vertical1_AdvanceZero]
+mode = glued
+
+[clip DekuStick_Attack_Right1_AdvanceZero]
+mode = glued
+
+[clip DekuStick_Attack_Left1_AdvanceZero]
+mode = glued
+
+[clip Tunnel_St]
+mode = glued
+stick = neck
+
+[clip Tunnel_Move_F]
+mode = glued
+follow_x = 0
+follow_tilt = 100
+limit = 0
+stick = neck
+cam_pos = head
+
+[clip Tunnel_Wait]
+mode = glued
+follow_x = 0
+limit = 0
+stick = neck
+cam_pos = head
+
+[clip Tunnel_Ed]
+mode = glued
+stick = neck
+
+[clip Tunnel_Ed_B]
+mode = glued
+stick = neck
+
+
+[age adult]
+[item bow]
+arm_turn = 0
+arm_tilt = 0
+item_turn_x = 0
+item_turn_y = 0
+item_turn_z = 0
+item_shift_x = 0
+item_shift_y = 0
+item_shift_z = 0
+[item hookshot]
+arm_turn = 0
+arm_tilt = 0
+item_turn_x = 0
+item_turn_y = 0
+item_turn_z = 0
+item_shift_x = 0
+item_shift_y = 0
+item_shift_z = 0
+[item boomerang]
+arm_turn = 0
+arm_tilt = 0
+item_turn_x = 0
+item_turn_y = 0
+item_turn_z = 0
+item_shift_x = 0
+item_shift_y = 0
+item_shift_z = 0
+[shield]
+follow_x = 100
+follow_up = 100
+follow_down = 100
+limit_left = 50
+limit_right = 50
+limit_up = 50
+limit_down = 50
+speed = 0
+shift_up = 0
+shift_fwd = 0
+shift_side = 0
+
+[all]
+# All actions: defaults for every group that keeps its built-in value of a line (its own value wins)
+stick = off
+
+[group roll]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+[state BackFlip]
+mode = glued
+stick = off
+cam_pos = body
+[state SideStep]
+mode = normal
+[state SideStepLand]
+mode = normal
+
+[group spin]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group damage]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+rc_on = 0
+rc_when = after
+rc_start = 0
+rc_again = 0
+rc_wait = 0.3
+rc_speed = 10
+rc_smooth = 0.3
+rc_level = 100
+[state DamageS]
+mode = glued
+end_look = head
+
+[group slash]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group hammer]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group magic]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group bottle]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group chest]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group lift]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group throw]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group door]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group jump]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group swim]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group climb]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = head
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+[state FootClamber]
+mode = normal
+stick = neck
+
+[group ocarina]
+mode = glued
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = head
+stick = off
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group ladder]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = head
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group idle]
+mode = add
+follow_x = 50
+follow_y = 30
+follow_tilt = 0
+limit = 0
+fade_in = 1.5
+glide_back = 0.6
+end_look = before
+stick = free
+cam_pos = body
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group basic]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group aiming]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.2
+glide_back = 0.2
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 22
+cam_fwd = 0
+cam_side = 10
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 0
+rc_when = after
+rc_start = 1
+rc_again = 0
+rc_wait = 0.5
+rc_speed = 10
+rc_smooth = 0.5
+rc_level = 100
+
+[group shield]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group talk]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 1
+rc_when = while
+rc_start = 1
+rc_again = 0
+rc_wait = 1
+rc_speed = 10
+rc_smooth = 0
+rc_level = 100
+
+[group ztarget]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = neck
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 0
+rc_when = while
+rc_start = 0
+rc_again = 0
+rc_wait = 1
+rc_speed = 10
+rc_smooth = 0
+rc_level = 100
+
+[group cutscene]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 0
+head_turn = view
+
+[group other]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group sfe]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+
+[age young_third]
+# third person: the settings that apply while the camera is behind him (Camera Mode: Third Person);
+# [item] / [shield] only where they differ from first person (the others: as first person)
+
+[group roll]
+mode = normal
+follow_x = 40
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 5
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+[state Rolling]
+follow_y = 30
+
+[group spin]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group damage]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+rc_on = 0
+rc_when = while
+rc_start = 1
+rc_again = 0
+rc_wait = 0.5
+rc_speed = 10
+rc_smooth = 0.3
+rc_level = 100
+
+[group slash]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group hammer]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group magic]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group bottle]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group chest]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group lift]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group throw]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group door]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group jump]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group swim]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group climb]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = animation
+
+[group ocarina]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group ladder]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group idle]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group basic]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group aiming]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 0
+rc_when = while
+rc_start = 1
+rc_again = 0
+rc_wait = 0.5
+rc_speed = 10
+rc_smooth = 0.3
+rc_level = 100
+
+[group shield]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group talk]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 0
+rc_when = while
+rc_start = 1
+rc_again = 0
+rc_wait = 0.5
+rc_speed = 10
+rc_smooth = 0.3
+rc_level = 100
+
+[group ztarget]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+rc_on = 0
+rc_when = while
+rc_start = 1
+rc_again = 0
+rc_wait = 0.5
+rc_speed = 10
+rc_smooth = 0.3
+rc_level = 100
+
+[group cutscene]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group other]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view
+
+[group sfe]
+mode = normal
+follow_x = 100
+follow_y = 100
+follow_tilt = 100
+limit = 0
+fade_in = 0.15
+glide_back = 0.4
+end_look = before
+stick = free
+cam_pos = head
+cam_up = 0
+cam_fwd = 0
+cam_side = 0
+cam_tilt = 0
+cam_turn = 0
+calm = 50
+lean = 100
+head_turn = view

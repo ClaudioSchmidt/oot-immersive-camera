@@ -1,0 +1,10 @@
+# What the HSML menu's mod list shows for this mod. Goes into the mod's folder: mods\Immersive Camera\mod.txt
+# (written by hookshot/build.sh to out/hookshot/mod.txt, the version from src/main.cpp). Images beside it: banner.jpg,
+# banner2.jpg, banner3.jpg
+name = Immersive Camera
+version = @VERSION@
+author = Clausioporosis
+link = GameBanana | https://gamebanana.com/mods/740689
+link = GitHub | https://github.com/ClaudioSchmidt/oot-immersive-camera
+license = GPL-2.0
+about = First person view with Link's own body, head and animations: walking, aiming, items, cutscenes. Every part can be set per action in its settings.

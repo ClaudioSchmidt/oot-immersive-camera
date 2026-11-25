@@ -1,0 +1,26 @@
+{
+ "Model/Player_Adult.Player_Adult.bfres": {
+  "size": 8825424,
+  "sha256": "17050c2372314620ebd19bc9f0e3fcfe6208d7d27d4b00f7cca9e8f4d5dbc40f"
+ },
+ "Model/Player_Child.Player_Child.bfres": {
+  "size": 5696128,
+  "sha256": "0a9d9624e821ad21a50e32c78efff3a3fe38064e206586ad81a318526dd77b8b"
+ },
+ "Model/Armor_Adult_Goron.Armor_Adult_Goron.bfres": {
+  "size": 8377632,
+  "sha256": "72cd6f24ac43255be335957d5cfdee1810bb9103e3f00a7211ab6e930be805f1"
+ },
+ "Model/Armor_Adult_Zora.Armor_Adult_Zora.bfres": {
+  "size": 8627512,
+  "sha256": "9407a5a599a97fc2db779a79bbcb8a55fe91e3f3d641ba087d21b5a3f094abdb"
+ },
+ "Pack/Actor/Player_Adult.pack": {
+  "size": 1024128,
+  "sha256": "e0274df074b529eec85c724fe7593f8ca8b94350198d8aa817c67fb3cb9ee0ff"
+ },
+ "System/Resource/ResourceSizeTable.Product.111.Nin_Ounce_NVN2.rsizetable": {
+  "size": 1761406,
+  "sha256": "7bf29d025abf55fc95743433e4369fb745e9b3480561b37d3596e367215da326"
+ }
+}
