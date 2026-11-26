@@ -30,7 +30,7 @@ void TpWall(const float* mat, const float* eye, u64 now, float* lag) {
     bool rag = RagdollState(s.asName);
     if (!s.tpOn) { s.tpK = 1; s.tpLagOk = false; return; }
     float fast = fminf(fmaxf((spd - 6.f) / 6.f, 0.f), 1.f);
-    float d2 = 0, tau = fminf(fmaxf(g_tune.tpLag, 0.f), 1.f) * 0.5f * (1 - fast);
+    float d2 = 0, tau = fminf(fmaxf(TpUse(TH_LAG), 0.f), 1.f) * 0.5f * (1 - fast);  // (horse camera: TpUse)
     if (tau < 0.005f) tau = 0;
     // 1.12.132 (user rec 1 00:35: Camera lag 100, walking at 5.4 m/s the lag swung 0.1 .. 1.9 m in a saw: its steady
     // trail is speed x tau = 2.7 m, past the 2 m snap, so it grew, snapped onto him, grew again): the snap is only for
@@ -95,8 +95,8 @@ void ViewEye(float* mat, u64 now) {
     float lag[3] = {0, 0, 0};
     TpWall(mat, eye, now, lag);
     for (int k = 0; k < 3; k++) {
-        s.tpOff[k] = s.tpOn ? (mat[8 + k] * TpA(TA_DIST) + mat[k] * TpA(TA_SIDE) + (k == 1 ? TpA(TA_HEIGHT) : 0.f)) * s.tpW * s.tpK + lag[k] : 0.f;
-        s.tpBack[k] = s.tpOn ? mat[8 + k] * TpA(TA_DIST) * s.tpW * s.tpK : 0.f;
+        s.tpOff[k] = s.tpOn ? (mat[8 + k] * TpUse(TA_DIST) + mat[k] * TpUse(TA_SIDE) + (k == 1 ? TpUse(TA_HEIGHT) : 0.f)) * s.tpW * s.tpK + lag[k] : 0.f;
+        s.tpBack[k] = s.tpOn ? mat[8 + k] * TpUse(TA_DIST) * s.tpW * s.tpK : 0.f;
     }
     // 1.12.99 (user rec 2 21:04: looking up the camera went down through the ground; the game's hidden camera stays
     // above its pitch floor, so its view never saw the ground): with Stop at walls, the camera stays GROUND_GAP above
@@ -129,9 +129,11 @@ void ViewEye(float* mat, u64 now) {
         if (eye[1] + s.tpOff[1] + cs[1] < floorAt) cs[1] = floorAt - eye[1] - s.tpOff[1];   // never below the floor height
         for (int k = 0; k < 3; k++) s.tpOff[k] += cs[k];
     }
+    for (int k = 0; k < 3; k++) s.eyeAt[k] = eye[k];
+    s.eyeView = s.views;
     for (int k = 0; k < 3; k++) eye[k] += s.tpOff[k];
-    if (s.tpOn && TpA(TA_TILT) != 0) {  // menu v2 step 8: Tilt, the view turned up (+) / down about its right axis
-        float a = fminf(fmaxf(TpA(TA_TILT), -20.f), 20.f) * PI / 180 * fminf(s.tpW, 1.f), c = cosf(a), sn = sinf(a);
+    if (s.tpOn && TpUse(TA_TILT) != 0) {  // menu v2 step 8: Tilt, the view turned up (+) / down about its right axis
+        float a = fminf(fmaxf(TpUse(TA_TILT), -20.f), 20.f) * PI / 180 * fminf(s.tpW, 1.f), c = cosf(a), sn = sinf(a);
         for (int k = 0; k < 3; k++) {
             float u = mat[4 + k], b = mat[8 + k];
             mat[4 + k] = u * c + b * sn; mat[8 + k] = b * c - u * sn;
@@ -278,7 +280,7 @@ void ZoomStep() {
     // camera (gcDist) and go to first person past the shortest distance; was (1.12.113) the switch only, no distance
     // 1.12.91: with the game's camera (tpGame) its distance (g_gcDist, from where its camera is at the first zoom)
     bool gc = g_fpMode != FM_IMM || g_tune.tpGame != 0;
-    float d = gc ? (g_tune.gcDist >= 1 ? g_tune.gcDist : s.pcam ? fminf(fmaxf(Rd<float>(s.pcam + 0x1c4), ZOOM_MIN), ZOOM_MAX) : 4.f) : TpA(TA_DIST), d0 = d;
+    float d = gc ? (g_tune.gcDist >= 1 ? g_tune.gcDist : s.pcam ? fminf(fmaxf(Rd<float>(s.pcam + 0x1c4), ZOOM_MIN), ZOOM_MAX) : 4.f) : TpZoomDist(), d0 = d;
     bool fp0 = s.toggled, stick = g_zoomStick && fabsf(g_zoomRy) > 0.2f;
     if (!s.toggled) {
         if (stick) {
@@ -295,7 +297,7 @@ void ZoomStep() {
     } else if ((stick && g_zoomRy < outAt) || wheel < 0) {
         s.toggled = false; d = ZOOM_MIN; g_zoomPush = 0;
     }
-    if (d != d0 || s.toggled != fp0) { if (gc) g_tune.gcDist = d; else TpA(TA_DIST) = d; }
+    if (d != d0 || s.toggled != fp0) { if (gc) g_tune.gcDist = d; else TpZoomDist() = d; }  // (on the horse with its own values: its distance)
     if (g_tune.log != 0 && (s.toggled != fp0 || d != d0))
         FP_LOG("[oot_first_person] zoom: %s %s distance %.2f%s", gc ? "game camera" : "ours", g_zoomStick ? "stick" : "wheel", d,
                s.toggled != fp0 ? (s.toggled ? ", first person" : ", third person") : "");
@@ -340,6 +342,29 @@ void GcFov(uintptr_t mgr, bool on) {
     static u32 n = 0;  // 1.12.100 (user: its Field of view doesn't apply): log=1, every 60th view: the value found / written
     if (g_tune.log != 0 && ++n % 60 == 0)
         FP_LOG("[oot_first_person] gcfov found %.1f (game %.1f) wrote %.1f", before * 180 / PI, gF * 180 / PI, setF * 180 / PI);
+}
+
+// 1.12.173 view check (user 2026-11-26: Switch 0.11.0 showed the third person camera inside his head and every test
+// passed): once our view has settled (first person or the camera behind him, no glide, the same for 30 views) one line
+// at the default log level: which view, how far the camera is from his eyes, the distance set (distance, height, side)
+// and the wall factor. hsml-ci's run-tests judges it (third person: at least half the set distance; first person: within
+// 0.25 m). Again after the game's camera showed (a load, a cutscene) or the view changed
+void ViewCheck(const float* m, bool live) {
+    static int last = -1, cand = -1, n = 0;
+    if (!live) { last = cand = -1; n = 0; return; }   // the game's camera shows: the next settled view is logged again
+    int v = s.tpW >= 0.999f ? 1 : s.tpW <= 0.001f ? 0 : -1;   // 1 the camera behind him, 0 first person, -1 gliding
+    if (!(s.fpW >= 1 && s.swDir == 0 && s.stale == 0 && s.link && s.eyeView == s.views) || v < 0) { cand = -1; n = 0; return; }
+    if (v != cand) { cand = v; n = 0; }
+    if (++n < 30 || v == last) return;
+    last = v;
+    float d2 = 0;
+    for (int k = 0; k < 3; k++) {
+        float e = -(m[k] * m[3] + m[4 + k] * m[7] + m[8 + k] * m[11]) - s.eyeAt[k];
+        d2 += e * e;
+    }
+    float D = TpUse(TA_DIST), H = TpUse(TA_HEIGHT), S = TpUse(TA_SIDE);
+    FP_LOG("[oot_first_person] view check: %s, camera %.2f m from his eyes (set %.2f m, wall factor %.2f)",
+           v ? "third person" : "first person", sqrtf(d2), v ? sqrtf(D * D + H * H + S * S) : 0.f, s.tpK);
 }
 
 void OnView(uintptr_t mgr, uintptr_t view) {
@@ -437,7 +462,9 @@ void OnView(uintptr_t mgr, uintptr_t view) {
     // 1.10.63 (phase 9 step 4): first person mode. 1.10.65: Original style = Toggle + aim whose toggle some actions end (OnActor)
     // menu v2 step 6: View. First person / Game's own camera: the button; Original style: the button or an aim (Aiming
     // goes to first person); Third person: always ours (the camera behind him, first person by the button or an aim)
-    bool aimFp = g_tune.aimToFp != 0 && (s.ranged || s.aimAir) && !s.zl && s.link;
+    // (user 2026-11-25) Original Style always aims through his eyes (the tick only counts in Immersive Camera; Default
+    // Game Camera is the game's own aiming); the stored tick is left as it is
+    bool aimFp = (g_tune.aimToFp != 0 || g_fpMode == FM_ORIGINAL) && (s.ranged || s.aimAir) && !s.zl && s.link;
     // Third person with the game's camera (tpGame): ours only for first person (the button, an aim), as Original style
     bool want = g_fpMode == FM_IMM ? g_tune.tpGame == 0 || s.toggled || aimFp : g_fpMode == FM_ORIGINAL ? s.toggled || aimFp : s.toggled;
     if (s.gcForce) want = false;  // 1.12.131 (user): the action playing has Game's camera on
@@ -532,7 +559,7 @@ void OnView(uintptr_t mgr, uintptr_t view) {
     }
     if (!Runs() || s.stale > STALE_LIMIT) { s.moving = s.back = s.rideMove = false; s.turnVel = s.pitchVel = s.yawVel = s.pitVel = 0; }  // 1.12.78: rideMove
     if (s.stale > STALE_LIMIT) s.smoothOk = false;
-    if (s.fpW <= 0) { Projection(s.mgr, false); GcFov(s.mgr, GcOn()); return; }
+    if (s.fpW <= 0) { Projection(s.mgr, false); GcFov(s.mgr, GcOn()); ViewCheck(nullptr, false); return; }
     GcFov(s.mgr, false);
     Projection(s.mgr, true);
 
@@ -553,6 +580,7 @@ void OnView(uintptr_t mgr, uintptr_t view) {
             if (s.lastLinkOk) for (int k = 0; k < 3; k++) s.lastLink[k] = Rd<float>(s.link + 0x31c + 4 * k);
         }
     }
+    ViewCheck(mat, live);  // 1.12.173
     if (s.fpW >= 1 || !s.lastOk) { if (!live) Projection(s.mgr, false); return; }
     // between the game's camera and ours (going in: ours now; going out: our last): rotation slerped, eye lerped
     float w = s.camW;

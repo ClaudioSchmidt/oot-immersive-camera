@@ -174,7 +174,8 @@ void NxPresetPoll() {   // the view update, before the menu's frame: the menu's 
 // buttons and sticks instead of the real pad's. Only when the file exists at boot (else it is never looked at). Lines:
 //   hold <seconds> [A B X Y LS RS L R ZL ZR PLUS MINUS LEFT UP RIGHT DOWN ...] [lx=<-1..1>] [ly=..] [rx=..] [ry=..] [tx=<0..1279> ty=<0..719>]
 //   log <text>      (a marker in the emulator's log)
-// tx / ty: a finger on the touch screen there (the menu only). An empty file ends a running script.
+// tx / ty: a finger on the touch screen there (read only by a build that carried the menu; since HSML 2.1 the menu is
+// the HSML module's and does not see it: touch in tests is emuwin.ps1 click). An empty file ends a running script.
 struct NxTStep { float dur; u64 btn; float st[4]; int tx, ty; char log[80]; };
 constexpr int NX_TSTEPS = 96;
 NxTStep g_nts[NX_TSTEPS];

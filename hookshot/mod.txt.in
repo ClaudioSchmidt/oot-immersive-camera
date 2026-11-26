@@ -3,8 +3,9 @@
 # banner2.jpg, banner3.jpg
 name = Immersive Camera
 version = @VERSION@
-author = Clausioporosis
+author = ClaudioSchmidt
 link = GameBanana | https://gamebanana.com/mods/740689
 link = GitHub | https://github.com/ClaudioSchmidt/oot-immersive-camera
 license = GPL-2.0
+requires = hsml 2.1
 about = First person view with Link's own body, head and animations: walking, aiming, items, cutscenes. Every part can be set per action in its settings.

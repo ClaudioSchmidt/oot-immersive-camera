@@ -15,7 +15,8 @@
 //                Save button and unsaved mark: the page shows none of them
 //   HostSaveSettings, HostPresetList / Save / Load / Delete / Msg    the settings file and the presets folder
 //   HostKeyName / HostCaptureKey / HostCapturingKey                  PC keys of the bindings
-// Hookshot: hookshot/platform_hs.hpp (hs_rt.cpp; HSML's menu). Switch: below (hsml nx/modmenu_nx.inc, host_nx.inc).
+// Hookshot: hookshot/platform_hs.hpp (hs_rt.cpp; HSML's menu). Switch: below (hsml switch/client/hsml_client.inc,
+// host_nx.inc).
 #pragma once
 
 #ifdef HOOKSHOT
@@ -39,15 +40,19 @@ inline uintptr_t ToGuest(const void* p, size_t) { return reinterpret_cast<uintpt
 inline void FromGuest(void*, uintptr_t, size_t) {}
 inline u64 Ticks() { u64 t; asm volatile("mrs %0, cntpct_el0" : "=r"(t)); return t; }
 inline u64 TickFreq() { u64 f; asm volatile("mrs %0, cntfrq_el0" : "=r"(f)); return f ? f : 19200000; }
-#define FP_LOG(...) Logging.Log(__VA_ARGS__)
+// the emulator log as Logging.Log(fmt, ...) writes it, and HSML's Log page while `log` is 0 (hsml
+// switch/client/hsml_client.inc; HSML_NX_LOG_FORWARD in hooks_switch.inc)
+void HsmlNxLogf(const char* fmt, ...);
+#define FP_LOG(...) HsmlNxLogf(__VA_ARGS__)
 inline void MouseLook(float* yaw, float* pitch) { *yaw = *pitch = 0; }   // no mouse on the Switch
 inline int MouseWheel() { return 0; }
 inline bool MouseCamMoved(u64) { return false; }
 inline u32 MouseCamCalls() { return 0; }
-// in-game menu: a page in the Mod Menu every Switch mod carries (hsml nx/modmenu_nx.inc, included by hooks_switch.inc:
-// the module with the newest menu hosts it, CPU painted and copied onto the game's screen image; this mod's page is
-// registered there as on PC). host_nx.inc keeps this mod's files on the SD card. The pads always work the menu while
-// it is open (no mouse to work it instead). HOST_SHARED: the shared menu owns Menu size, Save and the unsaved mark
+// in-game menu: a page in HSML's Mod Menu (HSML 2.1: this module carries no menu; hsml switch/client/hsml_client.inc,
+// included by hooks_switch.inc: the HSML module, or a released mod that carries the menu, hosts it, CPU painted and
+// copied onto the game's screen image; this mod's page is registered there as on PC; without a host there is no menu).
+// host_nx.inc keeps this mod's files on the SD card. HOST_SHARED: the shared menu owns Menu size, Save and the unsaved
+// mark
 constexpr bool HOST_PC = false, HOST_PANEL = true, HOST_SHARED = true;
 #include "hsml_menu.hpp"
 void NxFpMenuFrame();   // hooks_switch.inc
@@ -55,7 +60,7 @@ inline bool MenuOpen() { return HsmlMenuIsOpen(); }
 inline bool MenuTakesPad() { return HsmlMenuTakesPad(); }
 inline int MenuMouseBlock() { return 0; }
 inline void MenuToggle() { HsmlMenuOpen(); }   // this mod's shortcut: the menu at its page, closed when it shows it
-inline void MenuPad(u64, float, float) {}      // (NxFpMenuFrame reads the pads for the menu itself, open or not)
+inline void MenuPad(u64, float, float) {}      // (the host reads the pads for the menu itself)
 inline void MenuFrame() { NxFpMenuFrame(); }
 inline bool MenuPassPad() { return false; }
 inline void MenuSetPassPad(bool) {}

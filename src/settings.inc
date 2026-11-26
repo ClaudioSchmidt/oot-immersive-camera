@@ -146,6 +146,8 @@ size_t SettingsText(char* buf, size_t cap, int parts = SP_ALL, u64* hash = nullp
         "# _fov: deg (0 = its own): the game's camera in third person. crosshair: aiming (the game's) / always (also a dot)\n");
     o.S("# switch_in / switch_out: s (their curve: [look] glide_start / glide_end); head_hide: 0..1 of\n"
         "# the switch where his head disappears; crosshair_size: px; crosshair_color: red green blue opacity 0..255\n");
+    o.S("# third_person_horse: 1 = on the horse the camera behind him takes the third_person_*_horse lines (as those without\n"
+        "# _horse; *_horse_young: young Link's), 0 = the same as on the ground (a file without them: 0)\n");
     o.S("mode = "); o.S(FM_WORD[g_fpMode]); o.S("\n");
     PutBlock(o, SB_V1);  // menu v2 step 6 / 8: aiming to first person, the third person camera (adult Link's)
     PutBlock(o, SB_V2);  // 1.12.105: young Link's own (an old file's adult lines set both)

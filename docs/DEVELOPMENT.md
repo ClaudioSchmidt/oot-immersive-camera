@@ -23,9 +23,11 @@ Open work: [docs/open.md](docs/open.md). Technical facts: [docs/findings/](docs/
 - Turn off or uninstall: delete that folder.
 - Log: the emulator's log (`[oot_first_person]` lines).
 - Menu (1.12.117): R3 twice. D-pad / left stick move, A = change, B = back, ZL / ZR = tabs; in an emulator the mouse
-  works it too (a click is a touch). Save keeps the settings in `sdmc:/OoT-Mods/oot_immersive_camera.txt`.
-- The menu's screen path is Fast Travel's (HanSoloBlaster, afiaka87; MIT). Not tested together with Fast Travel or Mirror
-  Mode (the same hook sites).
+  works it too (a click is a touch). Save keeps the settings in `sdmc:/OoT-Mods/oot_immersive_camera.txt`. (HSML 2.1:
+  this module carries no menu; its page is in HSML's Mod Menu, so HSML must be installed. Without it the log says
+  `no Mod Menu: HSML not installed` and the mod runs from its settings file.)
+- The menu's screen path is Fast Travel's (HanSoloBlaster, afiaka87; MIT), in HSML's module since 2.1. Not tested
+  together with Fast Travel or Mirror Mode (the same hook sites).
 - Conflicts: First Person 1.x hooks the same spot (main+0x4C5068); this module then refuses to install, so turn
   1.x off.
 
@@ -49,6 +51,8 @@ Open work: [docs/open.md](docs/open.md). Technical facts: [docs/findings/](docs/
 **Architecture**
 - `src/main.cpp` and the `src/*.inc` files it includes (one per subject: tune, state, model, settings, head, body,
   items, camera, aim, view, ...) are the game logic for both platforms; hook bodies are `On*` functions.
+- The third person camera's values in use come from `TpUse` (`src/camera.inc`): the ground's, or while Link rides with
+  "Own values on horseback" the horse's, glided in and out (the zoom moves `TpZoomDist`; offline: export `HsfpHorseStep`).
 - `src/platform.hpp` is all host access: guest memory `P` / `Rd`, `CallGuest`, `ToGuest`, log, ticks. On Hookshot
   it pulls in `hookshot/platform_hs.hpp`, which is built on `../hsml/sdk`.
 - Where the hooks sit:
@@ -61,19 +65,36 @@ Open work: [docs/open.md](docs/open.md). Technical facts: [docs/findings/](docs/
   - `src/menu_host.hpp`: what every overlay does the same way (ImGui style, pads as ImGui's navigation).
   - What the menu needs from its host is the `Host*` / `Menu*` list at the top of `src/platform.hpp` (settings file,
     presets, PC keys, `HOST_PC`, `HOST_PANEL`). A new platform implements that list and an overlay.
-  - Overlays: `hookshot/overlay.cpp` (a Vulkan layer; mouse, keyboard, pads) and `src/overlay_nx.inc` (Switch: ImGui
-    painted on the CPU by `src/ui_paint.cpp`, copied onto the game's screen image; pads, touch). Switch files and the
-    test pad: `src/host_nx.inc`. Facts: `docs/findings/switch-menu.md`.
+  - Overlays: `hookshot/overlay.cpp` (a Vulkan layer; mouse, keyboard, pads) and on Switch the HSML module (HSML 2.1:
+    `../hsml/switch/`; ImGui painted on the CPU, copied onto the game's screen image; pads, touch). This module is its
+    client (`../hsml/switch/client/hsml_client.inc`, included by `src/hooks_switch.inc`). Switch files and the test
+    pad: `src/host_nx.inc`. Facts: `docs/findings/switch-menu.md`.
   - A row that only makes sense with a mouse or a keyboard goes inside `if (HOST_PC)`; a text field is `TextField(...)`
     (keyboard on PC, on-screen keyboard elsewhere).
+  - HSML 2.1: the page is built from HSML's menu kit (`../hsml/sdk/hsml_kit.hpp`, namespace `hsk`; the Switch build
+    copies it): section heads, tooltips and the help box (`hsk::Tip` into `g_help`), resets (an Actions line's says
+    "Back to the action group's value": `hsk::Reset`'s lead), choices (`hsk::Choice`, `hsk::ChoiceZ` for a `"a\0b\0"`
+    list), the binding table (blocks when the page is narrow or its columns don't fit; the recording text with Cancel),
+    a group's and an entry's tools on their line (`hsk::BeginLineTools` / `LineTool`), buttons that ask first, the tab
+    strip, and its narrow rule (48 letters; a row's value goes under its label when less than 10 letters are left beside
+    it). What the kit has no pattern for (the value columns, the Camera Mode / Link header, the Actions and Items lists)
+    stays in `menu.inc` with the kit's measures and colours. A new row: a `SET[]` entry (`src/registry.inc`) shows
+    through `SetRows`; a hand-written one is `VLabel` + `ValCell()` + a control + its reset. An item of its own reports
+    itself to HSML's layout check with `Pr(__LINE__)` (`hsk::Probed`), a tree line with `hsk::ProbedTree`; the check:
+    in `../hsml`, `sh build.sh ui-check-mod ../oot-first-person/out/hookshot/immersive-camera.dll <folder>` with a
+    folder that holds `mod.txt` and a settings file (`work/phase5c/check/Immersive Camera`, `... adv` for Advanced and
+    the Debug tab).
 
 **Build**
 - Switch: `sh build.sh`. Needs devkitPro, exlaunch in `vendor/exlaunch` (commit f9f4b0d, the same as oot-ragdoll) and
-  Dear ImGui in `vendor/imgui` (v1.91.9, the Hookshot build's copy; its configuration is `src/fp_imconfig.h`).
+  Dear ImGui in `vendor/imgui` (v1.91.9, the Hookshot build's copy; its configuration is `../hsml/switch/nx_imconfig.h`).
   Output: `out/immersive-camera/exefs/subsdk6`. Copy it into the emulator's mod folder (fritchii: `load/0400486024DEC000/immersive-camera/exefs/`).
 - Hookshot: needs msys2 ucrt64 g++ and `../hsml` next to this repo.
   - `sh ../hsml/build.sh` builds the loader.
   - `sh hookshot/build.sh` builds the mod: `out/hookshot/immersive-camera.dll`.
+  - Linux (HSML 2.1, on Linux or in WSL): `sh hookshot/build.sh linux` -> `out/linux/immersive-camera.so`; `linux-test`
+    (the test list against the port's ELF), `linux-settings-test` (the same golden files). `hookshot/hs_rt.cpp` has the
+    OS block at its top; `src/` is the same for both.
   - Release zip: `python release/hookshot/pack.py` (overwrites the 0.6.0 zip). It holds the mod and the source;
     the loader ships as HSML's own zip.
 
@@ -85,12 +106,14 @@ the new site into the map at the top of `hookshot/hooks_hs.inc` and into the lis
 - Offline: `sh hookshot/build.sh settings-test` (settings files read and written again, compared with known output).
 - Offline: `sh hookshot/build.sh menu-preview` draws the Switch menu's tabs with the Switch build's CPU painter and
   writes them to `build/menu-preview/nx-<tab>.png` (`menu-preview 0` = the PC rows). A menu change is visible without a game.
+  `sh hookshot/build.sh menu-text <file> [nx] [w] [h] [scale] [settings file]` writes every tab's labels and values as
+  text (a before / after inventory of a menu change).
 - In game, Hookshot: copy the two DLLs into the Hookshot folder as above and read both logs. Unattended:
   `tools/gamewin.ps1` and the test pad (`<Triforce>\hsfp_test.txt`), see CLAUDE.md.
 - In game, Switch: `python deploy.py`, then `tools/emuwin.ps1 launch` (fritchii, no focus kept), `python tools/nxpad.py
   load menu ZR Down A` (pads through the emulator's debug server), `tools/emuwin.ps1 shot <png>` / `click <x> <y>` (a
-  touch) / `log`. The mod's own test pad: `sdmc:/OoT-Mods/fp_test.txt` (same lines as hsfp_test.txt, plus `tx= ty=` for
-  a finger; only looked at when the file exists at start). `python tools/nxdis.py <main offset>` disassembles the
+  touch) / `log`. The mod's own test pad: `sdmc:/OoT-Mods/fp_test.txt` (same lines as hsfp_test.txt; its `tx= ty=`
+  finger no longer reaches the menu since HSML 2.1; only looked at when the file exists at start). `python tools/nxdis.py <main offset>` disassembles the
   running game.
 - A Hookshot-only change must leave the Switch build byte-for-byte the same: compare `sha256sum` of `subsdk6` before
   and after.
@@ -104,7 +127,7 @@ the new site into the map at the top of `hookshot/hooks_hs.inc` and into the lis
 | Feature | Switch / emulator | Hookshot | Note |
 |---|---|---|---|
 | Loading | exlaunch module `subsdk6` | HSML mod DLL | |
-| In-game menu | the same menu, painted on the CPU and copied onto the screen image; opens at the left | Vulkan layer | `src/menu.inc`; Switch since 1.12.117 |
+| In-game menu | the same menu, painted on the CPU and copied onto the screen image; opens at the left (HSML 2.1: by the HSML module; none without it) | Vulkan layer | `src/menu.inc`; Switch since 1.12.117 |
 | Menu input | pads, touch screen (emulator: mouse click in its window), on-screen keyboard | pads, mouse, keyboard | no hover with touch |
 | Menu size (1.12.118) | scale x min(1, screen rows / 1080); the panel grows with it, up to 60 % x 92 % of the screen | scale in pixels; the window grows with it | Start tab, `menu_size` 75..300 %, default 150; set when the slider is let go |
 | Module memory | 30 MB of bss; 47 MB ended the game at start | - | `docs/findings/switch-menu.md` |

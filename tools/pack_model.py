@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
 from fmt import Zs, rstb_read, rstb_get  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROMFS = r'D:\Gaming\EmulationLibrary\Switch 2\Hookshot\romfs'
+ROMFS = r'D:\Gaming\EmulationLibrary\Switch 2\Ocarina of Time Remake\windows\ports\Hookshot\romfs'
 RSTB = 'System/Resource/ResourceSizeTable.Product.111.Nin_Ounce_NVN2.rsizetable.zs'
 STAGE = os.path.join(ROOT, 'out', 'oot-first-person', 'romfs', 'Model')
 LOAD = os.path.join(os.environ['USERPROFILE'], r'AppData\Roaming\fritchii\load\0400486024DEC000\oot-first-person')

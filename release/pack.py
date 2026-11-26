@@ -1,12 +1,15 @@
-"""Pack the release zips (run after the builds): python release/pack.py [pc|switch|all]   (default all)
+"""Pack the release zips (run after the builds): python release/pack.py [pc|switch|all|linux]   (default all)
 
-  pc      release/immersive-camera-pc-v<V>.zip   after: sh hookshot/build.sh   (out/hookshot/)
+  pc      release/immersive-camera-windows-v<V>.zip   after: sh hookshot/build.sh   (out/hookshot/)
   switch  release/immersive-camera-switch-v<V>.zip     after: sh build.sh            (out/immersive-camera/exefs/subsdk6)
+  linux   release/immersive-camera-linux-v<V>.zip      after: sh hookshot/build.sh linux   (out/linux/; on Linux or WSL)
 
 <V> is FP_RELEASE in src/main.cpp. Both zips carry the head patcher (head-patch\\ and HEAD-PATCH.txt), the presets in
 release/presets/ (if any), the licence notices and release/README.txt. 0.10.2: no source in the zips; it is on GitHub
 (https://github.com/ClaudioSchmidt/oot-immersive-camera, tag v<V>; source() below lists what it needs).
 Never packed: anything under out/**/romfs (patched copies of Nintendo's model files: each user makes their own).
+0.11.0: the Switch zip has no Fast Travel notice: the Switch build is a client of HSML's Mod Menu (hsml
+switch/client/hsml_client.inc) and carries no menu, so none of switch/modmenu_nx.inc is in it; the menu needs HSML 2.1.
 """
 import os, re, sys, zipfile
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -17,7 +20,7 @@ HEAD_PATCH = ['hide_head.py', 'Hide head parts.bat', 'head_split.py', 'head_spli
 LICENCES = {
     'LICENSE': 'vendor/exlaunch/LICENSE',                       # GPL-2.0, this mod's licence (and exlaunch's)
     'LICENSE-first-person-MIT.txt': 'release/LICENSE-first-person-MIT.txt',  # KaboWabo / Kabosune's First Person
-    'LICENSE-HSML-MIT.txt': 'hsml:LICENSE',                     # PC: the SDK; Switch: HSML's Mod Menu compiled in
+    'LICENSE-HSML-MIT.txt': 'hsml:LICENSE',                     # the SDK and the menu kit (PC); Switch: HSML's client, page SDK and kit
     'LICENSE-imgui-MIT.txt': 'vendor/imgui/LICENSE.txt',        # Dear ImGui, Omar Cornut
 }
 
@@ -39,7 +42,7 @@ def source():
           ['tools/' + f for f in HEAD_PATCH + ['pack_model.py']]   # not tune.py: a dev tool with a path on my PC
     for f in own:
         files['source/oot-first-person/' + f] = f
-    for f in ['hsml.h', 'LICENSE'] + tree(hsml, 'sdk') + tree(hsml, 'ui') + tree(hsml, 'nx'):
+    for f in ['hsml.h', 'LICENSE'] + tree(hsml, 'sdk') + tree(hsml, 'ui') + tree(hsml, 'switch'):
         files['source/hsml/' + f] = 'hsml:' + f
     return files
 
@@ -63,7 +66,27 @@ def pc():
     for f in sorted(os.listdir(os.path.join(root, 'hookshot'))):   # the images of its info in HSML's menu (banner, banner2 ..)
         if re.fullmatch(r'banner\d?\.(png|jpg|jpeg)', f): files[m + f] = 'hookshot/' + f
     files.update(presets(m + 'presets/'))   # 1.12.135: the mod's own presets\, where the menu's Presets tab looks (was the port folder's)
-    return 'immersive-camera-pc-v%s.zip' % VERSION, files
+    return 'immersive-camera-windows-v%s.zip' % VERSION, files
+
+
+def linux():
+    """HSML 2.1, Linux (not released before a run on Linux): pc()'s layout with the .so of sh hookshot/build.sh linux
+    and release/README-linux.txt as README.txt (README.txt stays the PC and Switch zips'). No head patch: its tools
+    are tried on Windows only."""
+    m = 'mods/Immersive Camera/'
+    so = os.path.join(root, 'out', 'linux', 'immersive-camera.so')
+    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(os.path.join(root, 'src', 'main.cpp')):
+        sys.exit('out/linux/immersive-camera.so missing or older than src/main.cpp: run sh hookshot/build.sh linux (on Linux or in WSL)')
+    files = {
+        m + 'hsml/immersive-camera.so': 'out/linux/immersive-camera.so',
+        m + 'mod.txt': 'out/linux/mod.txt',
+        'README.txt': 'release/README-linux.txt',
+    }
+    files.update(LICENCES)
+    for f in sorted(os.listdir(os.path.join(root, 'hookshot'))):
+        if re.fullmatch(r'banner\d?\.(png|jpg|jpeg)', f): files[m + f] = 'hookshot/' + f
+    files.update(presets(m + 'presets/'))
+    return 'immersive-camera-linux-v%s.zip' % VERSION, files
 
 
 def switch():
@@ -72,7 +95,6 @@ def switch():
         m + 'exefs/subsdk6': 'out/immersive-camera/exefs/subsdk6',
         'README.txt': 'release/README.txt',
         'HEAD-PATCH.txt': 'release/HEAD-PATCH.txt',
-        'LICENSE-fast-travel-MIT.txt': 'hsml:nx/LICENSE-fast-travel-MIT.txt',   # the Mod Menu's screen path (nx/modmenu_nx.inc)
     }
     files.update(LICENCES)
     for f in HEAD_PATCH:   # it writes into immersive-camera\romfs (next to head-patch\)
@@ -92,6 +114,6 @@ def pack(name, files):
 
 
 if __name__ == '__main__':
-    what = sys.argv[1] if len(sys.argv) > 1 else 'all'
+    what = sys.argv[1] if len(sys.argv) > 1 else 'all'   # (all: pc and switch; linux only when named)
     for t in (['pc', 'switch'] if what == 'all' else [what]):
-        pack(*{'pc': pc, 'switch': switch}[t]())
+        pack(*{'pc': pc, 'switch': switch, 'linux': linux}[t]())

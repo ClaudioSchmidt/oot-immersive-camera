@@ -331,6 +331,11 @@ struct Tune {
     // port's mouse camera takes its counts (D_take, Hookshot); our view flips its own raw reads the same (OurView).
     // Menu: Controls > Sticks
     float invertY = 0.0f, invertX = 0.0f;
+    // (user 2026-11-25: the third person camera on the horse its own) tpHorse 1 = while he rides (s.riding) the camera
+    // behind him takes tpDistH / tpHeightH / tpSideH / tpTiltH (adult; *HY young Link's) and tpLagH instead of the values
+    // on the ground, glided in and out (camera.inc TpUse); 0 = the same as on the ground (default). Same defaults as those
+    float tpHorse = 0.0f, tpDistH = 2.5f, tpHeightH = 0.6f, tpSideH = 0.0f, tpTiltH = 0.0f, tpLagH = 0.0f;
+    float tpDistHY = 2.5f, tpHeightHY = 0.6f, tpSideHY = 0.0f, tpTiltHY = 0.0f;
 } g_tune;
 inline float ZoomMin() { return fminf(fmaxf(g_tune.zoomMin, 1.f), 3.f); }
 inline float ZoomMax() { return fminf(fmaxf(g_tune.zoomMax, 3.f), 6.f); }

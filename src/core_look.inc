@@ -634,7 +634,7 @@ void CoreSyncOut(uintptr_t p) {
         *P<float>(p + 0x18c) = w >= 1 ? pt : s.syncP0 + (pt - s.syncP0) * w;
         // menu v2 step 8 (Stop at walls): in third person the game's camera is asked for our distance (TpWall reads how far it got)
         float cd = g_tune.camDist;
-        if (g_tune.tpWall != 0 && s.tpW > 0) cd += (TpA(TA_DIST) - cd) * fminf(s.tpW, 1.f);
+        if (g_tune.tpWall != 0 && s.tpW > 0) cd += (TpUse(TA_DIST) - cd) * fminf(s.tpW, 1.f);  // (horse camera: TpUse)
         if (cd > 0) *P<float>(p + 0x1c4) = w >= 1 ? cd : s.syncD0 + (cd - s.syncD0) * w;
     }
     if (yaw) {

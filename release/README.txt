@@ -1,12 +1,15 @@
-Immersive Camera 0.10.2 - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
-PC (Hookshot, Longshot, Triforce, ReLink) needs HSML 2.0+: https://gamebanana.com/mods/741559
-Switch / emulator: no HSML needed, the Mod Menu is built in.
+Immersive Camera 0.11.0 - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
+Needs HSML 2.1 on every platform (PC ports Hookshot, Longshot, Triforce, ReLink; Switch / emulator): https://gamebanana.com/mods/741559
+Switch / emulator: install HSML once and enable it in the emulator's Add-Ons.
 
 INSTALL
-Switch / emulator: copy the folder immersive-camera into the game's mod folder
-  (fritchii: %APPDATA%\fritchii\load\0400486024DEC000\). Copy OoT-Mods to the SD card's root
-  (fritchii: %APPDATA%\fritchii\sdmc\) before the first start: the preset Immersive WiP becomes your settings.
+Switch / emulator: copy the folder immersive-camera into the game's mod folder, beside HSML's folder HSML
+  (fritchii: %APPDATA%\fritchii\load\0400486024DEC000\). The first start uses the
+  preset Immersive WiP (built in; the zip's OoT-Mods folder holds it as a file for the SD card's root, optional).
 PC: extract the PC zip into the port's folder (where hookshot.exe or Triforce.exe is).
+Hookshot ports: set the port's mouse camera to native mouse input, not the mouse as right stick (where the port
+  offers it). A port's own sprint / walk button, camera sensitivity, FOV or invert can conflict with this mod's: if
+  an input acts oddly, check the port's settings.
 From Immersive First Person: delete the old immersive-first-person / mods\Immersive First Person folder first.
 Uninstall: delete the mod folder.
 Optional head patch (hide cap, fringe, earrings in first person): see HEAD-PATCH.txt.
@@ -17,6 +20,7 @@ Hold R3 0.8 s ................... camera mode: first person on / off
 Hold R3 + right stick, wheel .... camera distance (all the way in = first person)
 L3 or Ctrl (PC) ................. sprint
 Shift twice (PC) ................ walk: 6 %, again 70 %, again off
+On horseback the third person camera can have its own values: menu, Camera tab, Third person camera, On horse.
 
 LINKS
 Page:   https://gamebanana.com/mods/740689

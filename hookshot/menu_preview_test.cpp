@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 typedef int (*PreviewFn)(int, int, int, float, unsigned long long, int, unsigned char*, double*, unsigned long long*, int*);
@@ -58,7 +59,49 @@ static bool WritePng(const char* path, const unsigned char* rgba, int w, int h) 
     return fclose(f) == 0;
 }
 
+// HSML 2.1 Phase 5c: menu_preview.exe <dll> <out file> text <nx> <w> <h> <scale> [settings file]: the menu as text
+// (HsfpMenuText: Dear ImGui's log of every label and value, tree nodes opened), the 8 tabs one after another (ZR), each
+// after a line "=== tab N ===". The settings file (read as the game reads it, HsfpSettingsRoundTrip) is read after the
+// first frame (the preview's state seeds the defaults there): menu_advanced = 1 / menu_debug = 1 show every row and tab
+typedef int (*TextFn)(int, int, int, float, unsigned long long, int, char*, int);
+typedef int (*RoundFn)(const char*, const char*, int);
+static int TextMain(HMODULE m, int argc, char** argv) {
+    if (argc < 8) { printf("usage: menu_preview <dll> <out file> text <nx> <w> <h> <scale> [settings file]\n"); return 255; }
+    TextFn fn = reinterpret_cast<TextFn>(reinterpret_cast<void*>(GetProcAddress(m, "HsfpMenuText")));
+    RoundFn rt = reinterpret_cast<RoundFn>(reinterpret_cast<void*>(GetProcAddress(m, "HsfpSettingsRoundTrip")));
+    if (!fn || !rt) { printf("HsfpMenuText / HsfpSettingsRoundTrip not exported\n"); return 255; }
+    int nx = atoi(argv[4]), w = atoi(argv[5]), h = atoi(argv[6]);
+    float scale = static_cast<float>(atof(argv[7]));
+    std::vector<char> buf(16u << 20);
+    int cap = static_cast<int>(buf.size());
+    fn(nx, w, h, scale, 0, 1, buf.data(), cap);
+    if (argc > 8) {
+        char tmp[MAX_PATH]; snprintf(tmp, sizeof tmp, "%s.settings-out", argv[2]);
+        int bad = rt(argv[8], tmp, 0);
+        DeleteFileA(tmp);
+        if (bad) { printf("settings file %s: %d (lines not understood, or not read)\n", argv[8], bad); return 255; }
+    }
+    FILE* f = fopen(argv[2], "wb");
+    if (!f) { printf("cannot write %s\n", argv[2]); return 255; }
+    int bad = 0;
+    for (int t = 0; t < 8; t++) {
+        int n = fn(nx, w, h, scale, t ? 0x200 : 0, 6, buf.data(), cap);
+        fprintf(f, "=== tab %d ===\n", t);
+        if (n < 0) { fprintf(f, "(text cut)\n"); bad++; continue; }
+        fwrite(buf.data(), 1, static_cast<size_t>(n), f);
+        fprintf(f, "\n");
+        printf("tab %d: %d bytes of text\n", t, n);
+    }
+    fclose(f);
+    return bad;
+}
+
 int main(int argc, char** argv) {
+    if (argc > 3 && !strcmp(argv[3], "text")) {
+        HMODULE m = LoadLibraryA(argv[1]);
+        if (!m) { printf("could not load %s (error %lu)\n", argv[1], GetLastError()); return 255; }
+        return TextMain(m, argc, argv);
+    }
     if (argc < 3) { printf("usage: menu_preview <dll> <out dir> [nx] [w] [h] [scale]\n"); return 255; }
     int nx = argc > 3 ? atoi(argv[3]) : 1, w = argc > 4 ? atoi(argv[4]) : 1152, h = argc > 5 ? atoi(argv[5]) : 994;
     float scale = argc > 6 ? static_cast<float>(atof(argv[6])) : 1.5f;

@@ -3,18 +3,48 @@
 # Switch build, -DHOOKSHOT); goes to <Hookshot>\mods\Immersive Camera\hsml\. Built on HSML
 # (../../hsml, HSML_DIR to override): its loader is bin\dbghelp.dll (sh ../../hsml/build.sh -> hsml/out/).
 # Test: sh build.sh test  (offline against hookshot.exe, no game needed: the functions this mod hooks and calls)
+# Linux (HSML 2.1; on Linux or in WSL with g++ 12 or newer, HSML's checkout beside this one):
+#   sh build.sh linux                  out/linux/immersive-camera.so + out/linux/mod.txt: this mod for a port's Linux
+#                                      build, into <game>/mods/Immersive Camera/hsml/ (mod.txt beside hsml/)
+#   sh build.sh linux-test             the test list below against the port's ELF (hsml: sh build.sh linux test)
+#   sh build.sh linux-settings-test    the settings test below with the .so (the same golden files)
+# The page registers with HSML's Linux menu (hsml/libhsml-ui.so) as on Windows; HSML checks it offline with
+# `sh build.sh linux ui-check-mod <this .so> <folder>`. Without that menu the mod runs from oot_immersive_camera.txt.
+# The previews (menu_preview.cpp, ../src/ui_paint.cpp) are Windows only and not built; -z defs makes anything the mod
+# would need from them a build error.
 set -e
 cd "$(dirname "$0")"
 export PATH=/c/msys64/ucrt64/bin:$PATH
 HSML="${HSML_DIR:-../../hsml}"
 FLAGS="-O2 -std=c++17 -Wall -Wno-unused-function -Wno-format"
 LINK="-shared -static -static-libgcc -static-libstdc++"
-if [ "$1" = test ]; then
-    # h = hooked (calc, link, view, pcam: prologue checked), then the game functions main.cpp calls, @ = Hookshot's own
+testlist() {   # h = hooked (calc, link, view, pcam: prologue checked), then the game functions main.cpp calls, @ = Hookshot's own
     M=0x80020000
-    exec sh "$HSML/build.sh" test $(for o in 0x2af7f0 0x2c215e0 0x4c48c0 0x624c80 0x37b9cc0 0xe27130 0xe1f170 0x4aaa80 0x4aa890 0xc025d0; do printf 'h%x ' $((M + o)); done) \
-        $(for o in 0x3ad0d50 0x4f8e00 0x9d7160 0x3c42800 0x3c427f0 0x3c42830 0x4c5fc0; do printf '%x ' $((M + o)); done) \
-        @hos_mouse_camera @hos_oot_fov
+    for o in 0x2af7f0 0x2c215e0 0x4c48c0 0x624c80 0x37b9cc0 0xe27130 0xe1f170 0x4aaa80 0x4aa890 0xc025d0; do printf 'h%x ' $((M + o)); done
+    for o in 0x3ad0d50 0x4f8e00 0x9d7160 0x3c42800 0x3c427f0 0x3c42830 0x4c5fc0; do printf '%x ' $((M + o)); done
+    printf '@hos_mouse_camera @hos_oot_fov'
+}
+if [ "$1" = test ]; then
+    exec sh "$HSML/build.sh" test $(testlist)
+fi
+if [ "$1" = linux-test ]; then   # (+ hos_mouse_take, which hs_rt.cpp also hooks)
+    exec sh "$HSML/build.sh" linux test $(testlist) @hos_mouse_take
+fi
+if [ "$1" = linux ]; then
+    L=../out/linux; OBJ=../build/linux-imgui; mkdir -p $L $OBJ
+    COMPAT="-include $HSML/loader/linux/glibc_compat.h"   # (what glibc 2.35 has: see there)
+    LFLAGS="-O2 -std=c++17 -Wall -Wno-unused-function -Wno-format -fPIC -fvisibility=hidden $COMPAT"
+    LSO="-shared -static-libstdc++ -static-libgcc -Wl,-z,defs -Wl,-z,noexecstack"
+    IMGUI=../vendor/imgui
+    IMFLAGS="-include $HSML/sdk/hsml_imconfig.h -I$IMGUI"
+    for f in imgui imgui_draw imgui_tables imgui_widgets; do
+        o=$OBJ/$f.o
+        [ -f $o ] && [ $o -nt $IMGUI/$f.cpp ] && [ $o -nt "$HSML/sdk/hsml_imconfig.h" ] && [ $o -nt "$HSML/loader/linux/glibc_compat.h" ] || g++ -O2 -std=c++17 -fPIC -fvisibility=hidden $COMPAT $IMFLAGS -c $IMGUI/$f.cpp -o $o
+    done
+    g++ $LFLAGS $IMFLAGS -DHOOKSHOT -I. -I../src -I"$HSML/sdk" $LSO -o $L/immersive-camera.so ../src/main.cpp hs_rt.cpp "$HSML/sdk/hsml_mod.cpp" "$HSML/sdk/hsml_menu.cpp" $OBJ/*.o
+    sed "s/@VERSION@/$(sed -n 's/^#define FP_RELEASE "\([^"]*\)".*/\1/p' ../src/main.cpp)/" mod.txt.in > $L/mod.txt
+    echo built $L/immersive-camera.so
+    exit 0
 fi
 # Settings test: sh build.sh settings-test [update]   (offline, the DLL must be built: no game needed)
 # Each file in ../tests/settings/in (settings files; preset-*.txt = presets) is read by the built DLL and written again
@@ -25,18 +55,22 @@ fi
 # [slot] sections plays as its plain lines say in all four (the "slots:" line of pass 1; exit 253 = failed). 1.12.160: then the header check (A26 / A28: the menu edits
 # adult_third only; its "header:" line, 253 too).
 # "update" writes the golden files instead of comparing (only after a change that is meant to change the file).
-if [ "$1" = settings-test ]; then
-    T=../tests/settings; O=../build/settings-test; DLL=../out/hookshot/immersive-camera.dll
+if [ "$1" = settings-test ] || [ "$1" = linux-settings-test ]; then
+    T=../tests/settings; O=../build/settings-test; DLL=../out/hookshot/immersive-camera.dll; X=../build/settings_test.exe
+    if [ "$1" = linux-settings-test ]; then   # (Linux: the .so, a runner of its own; "update" is Windows only)
+        O=../build/linux-settings-test; DLL=../out/linux/immersive-camera.so; X=../build/linux-settings-test.bin; set -- "$1"
+    fi
     rm -rf $O; mkdir -p $O $T/golden
-    g++ -O1 -std=c++17 -static -o ../build/settings_test.exe settings_test.cpp
+    if [ "$X" = ../build/settings_test.exe ]; then g++ -O1 -std=c++17 -static -o $X settings_test.cpp
+    else g++ -O1 -std=c++17 -o $X settings_test.cpp; fi
     fail=0; n=0
     for f in $T/in/*.txt; do
         b=$(basename "$f"); n=$((n + 1))
         case "$b" in preset-*) pre=1 ;; *) pre=0 ;; esac
         set +e
-        ../build/settings_test.exe $DLL "$f" "$O/1-$b" $pre; bad1=$?
-        ../build/settings_test.exe $DLL "$O/1-$b" "$O/2-$b" $pre > /dev/null; bad2=$?
-        ../build/settings_test.exe $DLL "$O/2-$b" "$O/3-$b" $pre > /dev/null; bad3=$?
+        $X $DLL "$f" "$O/1-$b" $pre; bad1=$?
+        $X $DLL "$O/1-$b" "$O/2-$b" $pre > /dev/null; bad2=$?
+        $X $DLL "$O/2-$b" "$O/3-$b" $pre > /dev/null; bad3=$?
         set -e
         [ $bad1 -lt 255 ] && [ $bad2 -lt 255 ] && [ $bad3 -lt 255 ] || { echo "FAIL $b: could not run"; fail=1; continue; }
         [ $bad1 -ne 253 ] && [ $bad2 -ne 253 ] && [ $bad3 -ne 253 ] || { echo "FAIL $b: slot check (pass 1 / 2 / 3: $bad1 $bad2 $bad3)"; fail=1; }
@@ -58,6 +92,15 @@ if [ "$1" = menu-preview ]; then
     g++ -O1 -std=c++17 -static -o ../build/menu_preview.exe menu_preview_test.cpp
     exec ../build/menu_preview.exe ../out/hookshot/immersive-camera.dll $O "${2:-1}" "${3:-1152}" "${4:-994}" "${5:-1.5}"
 fi
+# Menu as text: sh build.sh menu-text <out file> [nx 0|1] [w] [h] [scale] [settings file]   (offline, the DLL must be built)
+# The 8 tabs' labels and values as Dear ImGui's log writes them (tree nodes opened; h tall, e.g. 60000, draws every row):
+# a before / after inventory of the menu (HSML 2.1 Phase 5c). The settings file (menu_advanced = 1, menu_debug = 1:
+# every row and tab) is read after the first frame. Paths: from the repo's top folder
+if [ "$1" = menu-text ]; then
+    g++ -O1 -std=c++17 -static -o ../build/menu_preview.exe menu_preview_test.cpp
+    cd ..
+    exec build/menu_preview.exe out/hookshot/immersive-camera.dll "$2" text "${3:-1}" "${4:-1152}" "${5:-60000}" "${6:-1.5}" ${7:+"$7"}
+fi
 mkdir -p ../out/hookshot
 # The menu (src/menu.inc) is a page in HSML's shared menu (HSML 2.0, hsml-ui.dll): this DLL links Dear ImGui itself,
 # the version and settings HSML's menu was built with (v1.91.9 in ../vendor/imgui: git clone --depth 1 -b v1.91.9
@@ -74,3 +117,5 @@ g++ $FLAGS $IMFLAGS -DHOOKSHOT -I. -I../src -I"$HSML/sdk" $LINK -o ../out/hooksh
 # what HSML's mod list shows (mods\Immersive Camera\mod.txt), with this build's version
 sed "s/@VERSION@/$(sed -n 's/^#define FP_RELEASE "\([^"]*\)".*/\1/p' ../src/main.cpp)/" mod.txt.in > ../out/hookshot/mod.txt
 echo built ../out/hookshot/immersive-camera.dll
+# this PC only: the fresh build into every port it is installed in (replaces files, see the script; not part of the repo)
+[ -f ../../deploy-ports.py ] && python ../../deploy-ports.py immersive-camera || true

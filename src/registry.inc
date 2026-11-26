@@ -39,7 +39,8 @@ enum { MS_NONE,
        MS_LOOK, MS_SWITCH, MS_TP, MS_GCAM, MS_RC, MS_RCH, // Camera: looking around, switching views, third person camera
                                                         // (ours / the game's, Debug choice), re-center while walking (MS_RCH: on the horse)
        MS_FOLLOW, MS_HEAD, MS_BACK, MS_BODY,            // Link: following your look, head, walking backwards, body
-       MS_BTN, MS_STICK, MS_MOUSE, MS_ZOOM };           // Controls: buttons, sticks, mouse, camera distance
+       MS_BTN, MS_STICK, MS_MOUSE, MS_ZOOM,             // Controls: buttons, sticks, mouse, camera distance
+       MS_TPH };                                        // Camera: the third person camera on the horse (below MS_TP)
 enum { LV_BASIC, LV_ADV };                              // LV_ADV: shown only with the footer switch "Advanced"
 enum { MF_BACKZONE = 1,   // its help draws the stick circle (HelpBackZone); greyed while Backwards speed is 100 %
        MF_CELL = 2,       // no row of its own: a hand-written row draws its control (SetCtl)
@@ -144,7 +145,7 @@ const Setting SET[] = {
     {"walk_on", TN(rcWalkOn), SB_OLD_RC, 1, 0, -NOLIM, NOLIM, SF_KEEP | SF_NOCLAMP},       // now [move] feature_recenter
     // ---- [view] ----
     {"aim_first_person", TN(aimToFp), SB_V1, 1, 0, 0, 1, SF_ONOFF, nullptr, 0,
-     Tk("Aiming goes to first person", "Bow, slingshot, hookshot and boomerang aim through his eyes (View: Original Style, or Immersive Camera with first person off).", MT_START, MS_VIEW, 3, LV_BASIC)},                         // menu v2 step 6
+     Tk("Aiming goes to first person", "Bow, slingshot, hookshot and boomerang aim through his eyes (View: Immersive Camera with first person off; always on in Original Style).", MT_START, MS_VIEW, 3, LV_BASIC)},                         // menu v2 step 6
     {"third_person_dist", TN(tpDist), SB_V1, 1, 0, 1, 6, 0, TN(tpDistY), 0,
      Sl("Distance", "How far behind him.", MT_CAMERA, MS_TP, 1, LV_BASIC, 1, 6, "%.1f m")},
     {"third_person_height", TN(tpHeight), SB_V1, 1, 0, 0, 3, 0, TN(tpHeightY), 0,
@@ -159,10 +160,28 @@ const Setting SET[] = {
      Tk("Don't go through walls", "The camera moves closer instead of going through walls.", MT_CAMERA, MS_TP, 4, LV_BASIC)},
     {"third_person_lag", TN(tpLag), SB_V1, 1, 0, 0, 1, 0, nullptr, 0,
      Pct("Camera lag", "How softly the camera follows his position. 0 = at once.", MT_CAMERA, MS_TP, 6, LV_ADV)},
+    // (user 2026-11-25) on the horse its own values ("On horse" below the rows above): off = the same as on the ground; the
+    // values as the ground's (adult; the young lines follow below), files without these lines: off
+    {"third_person_horse", TN(tpHorse), SB_V1, 1, 0, 0, 1, SF_ONOFF, nullptr, 0,
+     Tk("Own values on horseback", "Off: on the horse the camera is the same as on the ground. On: it uses the values below while he rides, gliding over when he gets on and back when he gets off.", MT_CAMERA, MS_TPH, 0, LV_BASIC)},
+    {"third_person_dist_horse", TN(tpDistH), SB_V1, 1, 0, 1, 6, 0, TN(tpDistHY), 0,
+     Sl("Distance", "On the horse: how far behind him.", MT_CAMERA, MS_TPH, 1, LV_BASIC, 1, 6, "%.1f m")},
+    {"third_person_height_horse", TN(tpHeightH), SB_V1, 1, 0, 0, 3, 0, TN(tpHeightHY), 0,
+     Sl("Height", "On the horse: how far above his eyes.", MT_CAMERA, MS_TPH, 2, LV_BASIC, 0, 3, "%.2f m")},
+    {"third_person_side_horse", TN(tpSideH), SB_V1, 1, 0, -1, 1, 0, TN(tpSideHY), 0,
+     Sl("Side", "On the horse: over the left (-) or right (+) shoulder.", MT_CAMERA, MS_TPH, 3, LV_BASIC, -1, 1, "%+.2f m")},
+    {"third_person_tilt_horse", TN(tpTiltH), SB_V1, 1, 0, -20, 20, 0, TN(tpTiltHY), 0,
+     Sl("Tilt", "On the horse: the camera looks a bit up (+) or down (-).", MT_CAMERA, MS_TPH, 5, LV_ADV, -20, 20, "%+.0f deg")},
+    {"third_person_lag_horse", TN(tpLagH), SB_V1, 1, 0, 0, 1, 0, nullptr, 0,
+     Pct("Camera lag", "On the horse: how softly the camera follows his position. 0 = at once.", MT_CAMERA, MS_TPH, 6, LV_ADV)},
     {"third_person_dist_young", TN(tpDistY), SB_V2, 1, 0, 1, 6},                            // 1.12.105
     {"third_person_height_young", TN(tpHeightY), SB_V2, 1, 0, 0, 3},
     {"third_person_side_young", TN(tpSideY), SB_V2, 1, 0, -1, 1},
     {"third_person_tilt_young", TN(tpTiltY), SB_V2, 1, 0, -20, 20},
+    {"third_person_dist_horse_young", TN(tpDistHY), SB_V2, 1, 0, 1, 6},                      // (horse, as above)
+    {"third_person_height_horse_young", TN(tpHeightHY), SB_V2, 1, 0, 0, 3},
+    {"third_person_side_horse_young", TN(tpSideHY), SB_V2, 1, 0, -1, 1},
+    {"third_person_tilt_horse_young", TN(tpTiltHY), SB_V2, 1, 0, -20, 20},
     {"game_camera_dist", TN(gcDist), SB_V3, 1, 0, 0, 6, 0, nullptr, 1,
      Zero(Sl("Distance", "How far behind him. Left end: the game's own distance.", MT_CAMERA, MS_GCAM, 1, LV_BASIC, 0.9f, 6, "%.1f m"), "game's own")},                     // 1.12.97; below 1 m = its own
     {"game_camera_height", TN(gcHeight), SB_V3, 1, 0, -1, 2, 0, nullptr, 0,

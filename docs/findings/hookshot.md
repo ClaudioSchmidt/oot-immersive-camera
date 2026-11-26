@@ -1,6 +1,6 @@
 # Hookshot port: feasibility (2026-11-16)
 
-Hookshot v2.3.1 (`D:\Gaming\EmulationLibrary\Switch 2\Hookshot`) is an ahead-of-time recompiler of the same game
+Hookshot v2.3.1 (`D:\Gaming\EmulationLibrary\Switch 2\Ocarina of Time Remake\windows\ports\Hookshot`) is an ahead-of-time recompiler of the same game
 build (main build id `e0f3ccfa...`; our 6 original instruction words match). It loads only `mods\<name>\romfs`
 ("exefs patches are left out (the code is compiled ahead of time)"), so subsdk6 never runs. A port is a Windows
 x64 DLL that hooks the recompiled functions.

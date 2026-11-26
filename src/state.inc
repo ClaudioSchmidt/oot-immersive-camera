@@ -102,6 +102,7 @@ struct {
     // menu v2 step 8: the wall factor (share of the offset kept), the lagged eye, the game camera's state and since when
     float tpK, tpLagEye[3]; bool tpLagOk; u32 tpSt; u64 tpStT, tpTick;
     float gMat[12]; bool gMatOk;  // 1.12.96: the game's own view this frame (its hidden camera after its wall check)
+    float eyeAt[3]; u32 eyeView;  // 1.12.173 (view check): his eye point this view before the third person offset; s.views then
     bool airAim; s8 clipItem; float itemW;
     s8 heldItem, heldPose; float heldW;  // 1.12.77 (step 3): the item in his hand (ITEMS, -1 none), the one whose hold pose shows / eases out, its weight
     // (airAim / clipItem, 1.12.49: aim clip in his hand during a jump / side step (no aim state yet), its item)

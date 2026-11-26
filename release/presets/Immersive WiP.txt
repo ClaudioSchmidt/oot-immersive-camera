@@ -101,20 +101,32 @@ zoom = R3 hold 0.5 0
 # _fov: deg (0 = its own): the game's camera in third person. crosshair: aiming (the game's) / always (also a dot)
 # switch_in / switch_out: s (their curve: [look] glide_start / glide_end); head_hide: 0..1 of
 # the switch where his head disappears; crosshair_size: px; crosshair_color: red green blue opacity 0..255
+# third_person_horse: 1 = on the horse the camera behind him takes the third_person_*_horse lines (as those without
+# _horse; *_horse_young: young Link's), 0 = the same as on the ground (a file without them: 0)
 mode = immersive
-aim_first_person = 0
-third_person_dist = 1.3
-third_person_height = 0.1
-third_person_side = 0.25
+aim_first_person = 1
+third_person_dist = 1
+third_person_height = 0.15
+third_person_side = 0.35
 third_person_fov = 50
 third_person_game_eye = 0
 third_person_tilt = 0
 third_person_walls = 1
 third_person_lag = 0.3
-third_person_dist_young = 1
-third_person_height_young = 0.1
-third_person_side_young = 0.25
+third_person_horse = 0
+third_person_dist_horse = 1
+third_person_height_horse = 0.1
+third_person_side_horse = 0.25
+third_person_tilt_horse = 0
+third_person_lag_horse = 0.3
+third_person_dist_young = 1.5
+third_person_height_young = 0.15
+third_person_side_young = 0.35
 third_person_tilt_young = 0
+third_person_dist_horse_young = 1
+third_person_height_horse_young = 0.1
+third_person_side_horse_young = 0.25
+third_person_tilt_horse_young = 0
 third_person_camera = ours
 game_camera_dist = 0
 game_camera_height = 0
@@ -136,7 +148,7 @@ zoom_wheel = 1
 zoom_first_person = 1
 zoom_wheel_step = 0.3
 zoom_min = 1
-zoom_max = 6
+zoom_max = 5.6
 zoom_stick = 50
 crosshair_color = 255 255 255 204
 # menu_input: 1 = the controller keeps playing the game while the menu is open, 0 = the game gets no input
@@ -148,7 +160,7 @@ menu_link_views = 0
 # menu_same_links: 1 = a menu edit sets young and adult Link alike (header: Link, Apply to both)
 menu_same_links = 1
 # menu_debug: 1 = the menu shows its Debug tab
-menu_debug = 1
+menu_debug = 0
 # menu_demo: 1 = the Debug tab's ImGui demo window open
 menu_demo = 0
 
@@ -233,8 +245,8 @@ turn_arms = 1
 turn_legs = 1
 turn_calm = 0.6
 aim_turn_speed = 6
-aim_shot_right = 2
-aim_shot_up = -3
+aim_shot_right = 0
+aim_shot_up = 0
 mouse_aim_sens = 0.08
 aim_loop_damping = 0.03
 aim_loop_dead = 0.3
@@ -417,6 +429,11 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
+[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
+mode = glued
+[clip Equip_On_Bow]   # in WeaponEquipOn
+mode = normal
+end_look = before
 
 [group hammer]
 # states: CutHammerAfter CutHammerNoGround
@@ -621,6 +638,12 @@ cam_turn = 0
 calm = 50
 lean = 100
 head_turn = animation
+[state SwimHangClimb]
+mode = glued
+end_look = head
+stick = off
+rc_when = after
+rc_wait = 0
 
 [group climb]
 # states: ClamberJump CliffHold CliffHoldBack CliffHoldBackFall CliffHoldFall CliffHoldJump ClimbEd ClimbJump ClimbJumpFail ClimbMove ClimbMoveUpEd ClimbSt ClimbWait FootClamber GroundDownToWall HandClamber LadderDownEd LadderDownSt LadderJump LadderLand LadderUpEd LadderUpReadySt
@@ -757,9 +780,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-[clip Wait_Critical]   # in Wait
-mode = normal
-head_turn = animation
 
 [group aiming]
 # states: BoomerangCatch BoomerangCatchUpper BoomerangThrow BoomerangThrowUpper BowCharge BowChargeUpper BowReLoad BowReLoadUpper BowShoot BowShootUpper HoldItem HoldItemUpper HookshotAimEd HookshotCancel HookshotCatch HookshotCatchUpper HookshotHit HookshotMove HookshotMoveEd HookshotReturn HookshotReturnUpper HookshotShoot HookshotStings
@@ -848,7 +868,7 @@ stick = neck
 [state EvtTurn]
 game_camera = on
 [state EvtWait]
-game_camera = on
+game_camera = off
 
 [group ztarget]
 # states: LockOnBrake LockOnMove LockOnTurn LockOnWait
@@ -925,6 +945,13 @@ calm = 50
 lean = 100
 head_turn = view
 
+[clip LSword_Attack_Horizontal3_From_L]
+mode = normal
+
+[clip Wait_Critical]
+mode = normal
+head_turn = animation
+
 [clip Cliff_HoldBack_St]
 cam_tilt = 10
 cam_turn = 15
@@ -964,16 +991,6 @@ cam_fwd = -10
 
 [clip Evt_Door_Shutter]
 mode = glued
-
-[clip Hammer_Attack_Vertical_AdvanceZero]
-mode = glued
-
-[clip LSword_Attack_Horizontal3_From_L]
-mode = normal
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip Horse_Dismount_Fall]
 mode = glued
@@ -1149,6 +1166,11 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
+[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
+mode = glued
+[clip Equip_On_Bow]   # in WeaponEquipOn
+mode = normal
+end_look = before
 
 [group hammer]
 mode = glued
@@ -1344,6 +1366,12 @@ cam_turn = 0
 calm = 50
 lean = 100
 head_turn = animation
+[state SwimHangClimb]
+mode = glued
+end_look = head
+stick = off
+rc_when = after
+rc_wait = 0
 
 [group climb]
 mode = glued
@@ -1470,9 +1498,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-[clip Wait_Critical]   # in Wait
-mode = normal
-head_turn = animation
 [clip LockOn_Caution_To_Wait]   # in Wait
 mode = normal
 
@@ -1560,7 +1585,7 @@ stick = neck
 [state EvtTurn]
 game_camera = on
 [state EvtWait]
-game_camera = on
+game_camera = off
 
 [group ztarget]
 mode = normal
@@ -1634,6 +1659,16 @@ calm = 50
 lean = 100
 head_turn = view
 
+[clip LSword_Attack_Horizontal3_From_L]
+mode = glued
+stick = free
+cam_pos = head
+head_turn = animation
+
+[clip Wait_Critical]
+mode = normal
+head_turn = animation
+
 [clip Cliff_HoldBack_St]
 cam_tilt = 10
 cam_turn = 15
@@ -1673,19 +1708,6 @@ cam_fwd = -10
 
 [clip Evt_Door_Shutter]
 mode = glued
-
-[clip Hammer_Attack_Vertical_AdvanceZero]
-mode = glued
-
-[clip LSword_Attack_Horizontal3_From_L]
-mode = glued
-stick = free
-cam_pos = head
-head_turn = animation
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip Horse_Dismount_Fall]
 mode = glued
@@ -1824,6 +1846,11 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
+[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
+mode = glued
+[clip Equip_On_Bow]   # in WeaponEquipOn
+mode = normal
+end_look = before
 
 [group hammer]
 mode = glued
@@ -2163,9 +2190,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-[clip Wait_Critical]   # in Wait
-mode = normal
-head_turn = animation
 
 [group aiming]
 mode = normal
@@ -2252,6 +2276,8 @@ rc_level = 100
 mode = normal
 [state EvtTurn]
 game_camera = on
+[state EvtWait]
+game_camera = on
 
 [group ztarget]
 mode = normal
@@ -2326,6 +2352,13 @@ lean = 100
 head_turn = view
 game_camera = on
 
+[clip LSword_Attack_Horizontal3_From_L]
+mode = normal
+
+[clip Wait_Critical]
+mode = normal
+head_turn = animation
+
 [clip Cliff_HoldBack_St]
 cam_tilt = 10
 cam_turn = 15
@@ -2357,16 +2390,6 @@ end_look = head
 
 [clip Evt_Door_Shutter]
 mode = glued
-
-[clip Hammer_Attack_Vertical_AdvanceZero]
-mode = glued
-
-[clip LSword_Attack_Horizontal3_From_L]
-mode = normal
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip Horse_Dismount_Fall]
 mode = glued
@@ -2507,6 +2530,11 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
+[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
+mode = glued
+[clip Equip_On_Bow]   # in WeaponEquipOn
+mode = normal
+end_look = before
 
 [group hammer]
 mode = glued
@@ -2840,9 +2868,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-[clip Wait_Critical]   # in Wait
-mode = normal
-head_turn = animation
 [clip LockOn_Caution_To_Wait]   # in Wait
 mode = normal
 
@@ -2931,6 +2956,8 @@ rc_level = 100
 mode = normal
 [state EvtTurn]
 game_camera = on
+[state EvtWait]
+game_camera = on
 
 [group ztarget]
 mode = normal
@@ -3005,6 +3032,16 @@ lean = 100
 head_turn = view
 game_camera = on
 
+[clip LSword_Attack_Horizontal3_From_L]
+mode = glued
+stick = free
+cam_pos = head
+head_turn = animation
+
+[clip Wait_Critical]
+mode = normal
+head_turn = animation
+
 [clip Cliff_HoldBack_St]
 cam_tilt = 10
 cam_turn = 15
@@ -3036,19 +3073,6 @@ end_look = head
 
 [clip Evt_Door_Shutter]
 mode = glued
-
-[clip Hammer_Attack_Vertical_AdvanceZero]
-mode = glued
-
-[clip LSword_Attack_Horizontal3_From_L]
-mode = glued
-stick = free
-cam_pos = head
-head_turn = animation
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip Horse_Dismount_Fall]
 mode = glued

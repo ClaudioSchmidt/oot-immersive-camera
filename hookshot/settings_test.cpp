@@ -5,7 +5,17 @@
 // on stdout.
 // Usage: settings_test.exe <dll> <in> <out> <0 settings | 1 preset>
 // exit code = lines not understood (at most 252), 253 = slot or header check (1.12.160) failed, 255 = error
+// Linux (sh build.sh linux-settings-test): the same with the .so, through dlopen
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <dlfcn.h>
+#include <cstdio>
+typedef void* HMODULE;
+inline HMODULE LoadLibraryA(const char* p) { return dlopen(p, RTLD_NOW | RTLD_LOCAL); }
+inline void* GetProcAddress(HMODULE m, const char* n) { return dlsym(m, n); }
+inline unsigned long GetLastError() { const char* e = dlerror(); if (e) fprintf(stderr, "%s\n", e); return 0; }
+#endif
 #include <cstdio>
 #include <cstdlib>
 int main(int argc, char** argv) {

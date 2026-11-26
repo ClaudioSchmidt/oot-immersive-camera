@@ -20,7 +20,7 @@ import sys
 import zstandard
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ROMFS = r"D:\Gaming\EmulationLibrary\Switch 2\Hookshot\romfs"
+ROMFS = r"D:\Gaming\EmulationLibrary\Switch 2\Ocarina of Time Remake\windows\ports\Hookshot\romfs"
 CLIP_NODE = 3  # node type of a skeletal animation clip: clip name = string pool + [body + 4]
 
 

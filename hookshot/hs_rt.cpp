@@ -2,7 +2,108 @@
 // HSML mod runtime (../../hsml/sdk: guest memory and calls, detours, InHook, log).
 // main.cpp's hook bodies are reached through the Hs* entry points of hooks_hs.inc; the detours below call them.
 // Log: <Hookshot>\hsfp.log. Live tuning: <Hookshot>\hsfp_tune.bin (struct Tune as is; tools/tune.py --hookshot).
+// Linux (HSML 2.1: sh hookshot/build.sh linux -> out/linux/immersive-camera.so, the same folders with / and .so): the
+// same file. The Windows calls it makes have Linux bodies in the block below (files, ticks, atomics; key names from a
+// small table), so the code after it is shared as it is; FP_SEP is the folder separator in its paths.
+#ifdef _WIN32
 #include <windows.h>
+#define FP_SEP "\\"
+#else
+#include <dirent.h>
+#include <errno.h>
+#include <fnmatch.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <algorithm>
+#define FP_SEP "/"
+#define MAX_PATH 4096
+typedef int LONG; typedef long long LONG64; typedef unsigned int DWORD; typedef unsigned long long ULONGLONG; typedef void* HANDLE;
+#define INVALID_HANDLE_VALUE (reinterpret_cast<HANDLE>(-1))
+#define INVALID_FILE_ATTRIBUTES 0xffffffffu
+#define FILE_ATTRIBUTE_DIRECTORY 0x10u
+#define ERROR_FILE_NOT_FOUND 2u
+#define ERROR_PATH_NOT_FOUND 3u
+#define MOVEFILE_REPLACE_EXISTING 1u
+#define MOVEFILE_WRITE_THROUGH 8u
+#define VK_ESCAPE 0x1B
+enum { GetFileExInfoStandard };
+struct FILETIME { DWORD dwLowDateTime, dwHighDateTime; };
+struct WIN32_FILE_ATTRIBUTE_DATA { DWORD dwFileAttributes; FILETIME ftLastWriteTime; };
+struct WIN32_FIND_DATAA { DWORD dwFileAttributes; char cFileName[256]; };
+namespace {
+DWORD g_lastErr;
+DWORD ErrOf(int e) { return e == ENOENT ? ERROR_FILE_NOT_FOUND : e == ENOTDIR ? ERROR_PATH_NOT_FOUND : static_cast<DWORD>(e); }
+inline DWORD GetLastError() { return g_lastErr; }
+inline DWORD GetFileAttributesA(const char* p) {
+    struct stat st;
+    if (stat(p, &st)) { g_lastErr = ErrOf(errno); return INVALID_FILE_ATTRIBUTES; }
+    return S_ISDIR(st.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : 0;
+}
+inline bool GetFileAttributesExA(const char* p, int, WIN32_FILE_ATTRIBUTE_DATA* a) {   // the write time in 100 ns, as Windows
+    struct stat st;
+    if (stat(p, &st)) { g_lastErr = ErrOf(errno); return false; }
+    unsigned long long t = static_cast<unsigned long long>(st.st_mtim.tv_sec) * 10000000ull + static_cast<unsigned long long>(st.st_mtim.tv_nsec) / 100;
+    a->dwFileAttributes = S_ISDIR(st.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : 0;
+    a->ftLastWriteTime = {static_cast<DWORD>(t), static_cast<DWORD>(t >> 32)};
+    return true;
+}
+inline LONG CompareFileTime(const FILETIME* a, const FILETIME* b) {
+    unsigned long long x = (static_cast<unsigned long long>(a->dwHighDateTime) << 32) | a->dwLowDateTime;
+    unsigned long long y = (static_cast<unsigned long long>(b->dwHighDateTime) << 32) | b->dwLowDateTime;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+inline ULONGLONG GetTickCount64() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return static_cast<ULONGLONG>(t.tv_sec) * 1000ull + static_cast<ULONGLONG>(t.tv_nsec) / 1000000ull; }
+inline DWORD GetTickCount() { return static_cast<DWORD>(GetTickCount64()); }
+inline bool MoveFileExA(const char* from, const char* to, DWORD) { if (rename(from, to)) { g_lastErr = ErrOf(errno); return false; } return true; }
+inline bool MoveFileA(const char* from, const char* to) {   // (as Windows: never over a file that is there)
+    if (GetFileAttributesA(to) != INVALID_FILE_ATTRIBUTES) { g_lastErr = 183; return false; }
+    return MoveFileExA(from, to, 0);
+}
+inline bool DeleteFileA(const char* p) { return unlink(p) == 0; }
+inline bool CreateDirectoryA(const char* p, void*) { return mkdir(p, 0755) == 0; }
+inline bool RemoveDirectoryA(const char* p) { return rmdir(p) == 0; }
+inline void* GetModuleHandleA(const char*) { return nullptr; }   // (the old Windows .asi build: none on Linux)
+inline int _stricmp(const char* a, const char* b) { return strcasecmp(a, b); }
+inline int _strnicmp(const char* a, const char* b, size_t n) { return strncasecmp(a, b, n); }
+inline LONG InterlockedExchange(volatile LONG* p, LONG v) { return __atomic_exchange_n(p, v, __ATOMIC_SEQ_CST); }
+inline LONG InterlockedExchangeAdd(volatile LONG* p, LONG v) { return __atomic_fetch_add(p, v, __ATOMIC_SEQ_CST); }
+inline LONG64 InterlockedExchange64(volatile LONG64* p, LONG64 v) { return __atomic_exchange_n(p, v, __ATOMIC_SEQ_CST); }
+// FindFirstFileA("<dir>/<pattern>"): the names that match, without case (as Windows), sorted
+struct FindList { std::vector<std::string> names; std::vector<DWORD> attrs; size_t at; };
+inline bool FindFill(FindList* l, WIN32_FIND_DATAA* fd) {
+    if (l->at >= l->names.size()) return false;
+    snprintf(fd->cFileName, sizeof fd->cFileName, "%s", l->names[l->at].c_str());
+    fd->dwFileAttributes = l->attrs[l->at++];
+    return true;
+}
+inline HANDLE FindFirstFileA(const char* pattern, WIN32_FIND_DATAA* fd) {
+    std::string p = pattern, dir = ".", pat = p;
+    size_t sl = p.rfind('/');
+    if (sl != std::string::npos) { dir = p.substr(0, sl); pat = p.substr(sl + 1); }
+    DIR* d = opendir(dir.c_str());
+    if (!d) return INVALID_HANDLE_VALUE;
+    std::vector<std::string> names;
+    while (dirent* e = readdir(d)) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && !fnmatch(pat.c_str(), e->d_name, FNM_CASEFOLD)) names.push_back(e->d_name);
+    closedir(d);
+    if (names.empty()) return INVALID_HANDLE_VALUE;
+    std::sort(names.begin(), names.end());
+    FindList* l = new FindList{names, {}, 0};
+    for (auto& n : names) l->attrs.push_back(GetFileAttributesA((dir + "/" + n).c_str()) & FILE_ATTRIBUTE_DIRECTORY);
+    FindFill(l, fd);
+    return l;
+}
+inline bool FindNextFileA(HANDLE h, WIN32_FIND_DATAA* fd) { return FindFill(static_cast<FindList*>(h), fd); }
+inline void FindClose(HANDLE h) { delete static_cast<FindList*>(h); }
+}  // namespace
+bool g_hsPreviewNx;   // (platform_hs.hpp; menu_preview.cpp has it on Windows: the preview is not built on Linux, so false)
+#endif
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -159,7 +260,7 @@ void SettingsPoll() {
         }
         // 1.12.136 (user): the first start takes the default preset (<mod>\presets\FP_DEFAULT_PRESET.txt) when it is there
         const char* from = "the defaults";
-        char pp[MAX_PATH]; snprintf(pp, sizeof pp, "%s\\%s.txt", g_presetDir, g_fpDefaultPreset);   // (was "\%": no backslash, the preset was never found)
+        char pp[MAX_PATH]; snprintf(pp, sizeof pp, "%s" FP_SEP "%s.txt", g_presetDir, g_fpDefaultPreset);   // (was "\%": no backslash, the preset was never found)
         if (FILE* pf = fopen(pp, "rb")) {
             std::vector<char> pt; char tb[16384]; size_t pg;
             while ((pg = fread(tb, 1, sizeof tb, pf)) > 0) pt.insert(pt.end(), tb, tb + pg);
@@ -580,16 +681,36 @@ int PageInput(void*, int kind, int a, int b) {
 }
 
 bool Init(const char* modDir) {
-    snprintf(g_tunePath, sizeof g_tunePath, "%s\\hsfp_tune.bin", GameDir());
-    snprintf(g_setPath, sizeof g_setPath, "%s\\oot_immersive_camera.txt", GameDir());
-    snprintf(g_testPath, sizeof g_testPath, "%s\\hsfp_test.txt", GameDir());  // 1.12.82 test pad
+    snprintf(g_tunePath, sizeof g_tunePath, "%s" FP_SEP "hsfp_tune.bin", GameDir());
+    snprintf(g_setPath, sizeof g_setPath, "%s" FP_SEP "oot_immersive_camera.txt", GameDir());
+    snprintf(g_testPath, sizeof g_testPath, "%s" FP_SEP "hsfp_test.txt", GameDir());  // 1.12.82 test pad
     { WIN32_FILE_ATTRIBUTE_DATA a; if (GetFileAttributesExA(g_testPath, GetFileExInfoStandard, &a)) g_testTime = a.ftLastWriteTime; }  // a left-over script doesn't run
-    snprintf(g_fpPath, sizeof g_fpPath, "%s\\oot_immersive_camera_state.txt", GameDir());  // 1.12.78
+    snprintf(g_fpPath, sizeof g_fpPath, "%s" FP_SEP "oot_immersive_camera_state.txt", GameDir());  // 1.12.78
+    // HSML 2.1 (Phase 5c): HSML's offline page check (hsml: sh build.sh ui-check-mod) loads this DLL with the port
+    // "offline" and no game (every f_ is missing there): the settings file in modDir if there is one (its
+    // menu_advanced / menu_debug show the Advanced rows / the Debug tab), else the defaults; the page; no hooks. (A Save
+    // on the page writes nothing there: the settings file of the game folder was never read)
+    if (!strcmp(PortName(), "offline")) {
+        PresetDirInit(modDir);
+        std::vector<char> text;
+        char sp[MAX_PATH]; snprintf(sp, sizeof sp, "%s" FP_SEP "oot_immersive_camera.txt", modDir);
+        if (FILE* f = fopen(sp, "rb")) {
+            char chunk[4096]; size_t got;
+            while ((got = fread(chunk, 1, sizeof chunk, f)) > 0) text.insert(text.end(), chunk, chunk + got);
+            fclose(f);
+        }
+        text.push_back(0);
+        HsSettingsParse(text.data());   // (an empty text: the defaults, the action groups among them)
+        static const HsmlMenuExtra extra = {PageOverlay, PageOverlayWanted, PageInput};
+        bool menu = HsmlMenuRegister(HsmlApiGet(), "immersive-camera", PageDraw, PageDirty, PageSave, nullptr, &extra);
+        HsLog("offline page check: settings %s, page %s", text.size() > 1 ? sp : "the defaults", menu ? "registered" : "NOT registered");
+        return menu;
+    }
     {   // 0.9.0 (renamed to Immersive Camera): the files of the old name are taken over once (renamed), so settings stay
         const char* olds[2] = {"oot_first_person.txt", "oot_first_person_state.txt"};
         const char* news[2] = {g_setPath, g_fpPath};
         for (int i = 0; i < 2; i++) {
-            char o[MAX_PATH]; snprintf(o, sizeof o, "%s\\%s", GameDir(), olds[i]);
+            char o[MAX_PATH]; snprintf(o, sizeof o, "%s" FP_SEP "%s", GameDir(), olds[i]);
             if (GetFileAttributesA(news[i]) == INVALID_FILE_ATTRIBUTES && GetFileAttributesA(o) != INVALID_FILE_ATTRIBUTES)
                 HsLog("settings: %s -> %s: %s", olds[i], news[i], MoveFileA(o, news[i]) ? "taken over" : "could not rename");
         }
@@ -666,12 +787,29 @@ void HsCaptureKey(int bind) { g_keyCap = bind; }
 int HsCapturingKey() { return g_keyCap; }
 void HsKeyName(int vk, char* out, int cap) {
     if (!vk) { snprintf(out, cap, "none"); return; }
+#ifdef _WIN32
     LONG sc = static_cast<LONG>(MapVirtualKeyA(vk, MAPVK_VK_TO_VSC)) << 16;
     switch (vk) {  // extended keys; else the number pad key on the same scan code is named
         case VK_HOME: case VK_END: case VK_INSERT: case VK_DELETE: case VK_PRIOR: case VK_NEXT: case VK_LEFT: case VK_RIGHT:
         case VK_UP: case VK_DOWN: case VK_DIVIDE: case VK_NUMLOCK: case VK_RCONTROL: case VK_RMENU: sc |= 1 << 24; break;
     }
     if (!GetKeyNameTextA(sc, out, cap)) snprintf(out, cap, "key %d", vk);
+#else   // Linux: the keys stay Windows virtual keys (HSML's menu passes them so on every system); their English names
+    static const struct { int vk; const char* name; } kNames[] = {
+        {0x08, "Backspace"}, {0x09, "Tab"}, {0x0d, "Enter"}, {0x10, "Shift"}, {0x11, "Ctrl"}, {0x12, "Alt"}, {0x13, "Pause"},
+        {0x14, "Caps Lock"}, {0x1b, "Esc"}, {0x20, "Space"}, {0x21, "Page Up"}, {0x22, "Page Down"}, {0x23, "End"}, {0x24, "Home"},
+        {0x25, "Left"}, {0x26, "Up"}, {0x27, "Right"}, {0x28, "Down"}, {0x2d, "Insert"}, {0x2e, "Delete"}, {0x6a, "Num *"},
+        {0x6b, "Num +"}, {0x6d, "Num -"}, {0x6e, "Num Del"}, {0x6f, "Num /"}, {0x90, "Num Lock"}, {0x91, "Scroll Lock"},
+        {0xa0, "Shift"}, {0xa1, "Right Shift"}, {0xa2, "Ctrl"}, {0xa3, "Right Ctrl"}, {0xa4, "Alt"}, {0xa5, "Right Alt"},
+        {0xba, ";"}, {0xbb, "="}, {0xbc, ","}, {0xbd, "-"}, {0xbe, "."}, {0xbf, "/"}, {0xc0, "`"}, {0xdb, "["}, {0xdc, "\\"},
+        {0xdd, "]"}, {0xde, "'"},
+    };
+    if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) { snprintf(out, cap, "%c", vk); return; }
+    if (vk >= 0x60 && vk <= 0x69) { snprintf(out, cap, "Num %d", vk - 0x60); return; }
+    if (vk >= 0x70 && vk <= 0x87) { snprintf(out, cap, "F%d", vk - 0x6f); return; }
+    for (auto& k : kNames) if (k.vk == vk) { snprintf(out, cap, "%s", k.name); return; }
+    snprintf(out, cap, "key %d", vk);
+#endif
 }
 u64 HsMenuPadButtons() { return g_menuPad; }
 bool HsPassPadFile() { return g_passPadFile; }
@@ -711,7 +849,7 @@ bool PresetPath(const char* name, char* out, size_t cap, bool mkdir) {
     for (const char* c = name; *c; c++)
         if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == ' ' || *c == '-' || *c == '_')) return false;
     if (mkdir) CreateDirectoryA(g_presetDir, nullptr);
-    snprintf(out, cap, "%s\\%s.txt", g_presetDir, name);
+    snprintf(out, cap, "%s" FP_SEP "%s.txt", g_presetDir, name);
     return true;
 }
 }  // namespace
@@ -719,10 +857,10 @@ bool PresetPath(const char* name, char* out, size_t cap, bool mkdir) {
 // <Triforce>\presets\). The old folder's .txt files are moved over once (a name already there stays in the old folder),
 // the old folder goes if that left it empty
 void PresetDirInit(const char* modDir) {
-    snprintf(g_presetDir, sizeof g_presetDir, "%s\\presets", modDir);
-    char old[MAX_PATH]; snprintf(old, sizeof old, "%s\\presets", GameDir());
+    snprintf(g_presetDir, sizeof g_presetDir, "%s" FP_SEP "presets", modDir);
+    char old[MAX_PATH]; snprintf(old, sizeof old, "%s" FP_SEP "presets", GameDir());
     if (!_stricmp(old, g_presetDir)) return;
-    char pat[MAX_PATH]; snprintf(pat, sizeof pat, "%s\\*.txt", old);
+    char pat[MAX_PATH]; snprintf(pat, sizeof pat, "%s" FP_SEP "*.txt", old);
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA(pat, &fd);
     if (h == INVALID_HANDLE_VALUE) return;
@@ -730,8 +868,8 @@ void PresetDirInit(const char* modDir) {
     do {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
         char from[MAX_PATH], to[MAX_PATH];
-        snprintf(from, sizeof from, "%s\\%s", old, fd.cFileName);
-        snprintf(to, sizeof to, "%s\\%s", g_presetDir, fd.cFileName);
+        snprintf(from, sizeof from, "%s" FP_SEP "%s", old, fd.cFileName);
+        snprintf(to, sizeof to, "%s" FP_SEP "%s", g_presetDir, fd.cFileName);
         bool ok = GetFileAttributesA(to) == INVALID_FILE_ATTRIBUTES && MoveFileA(from, to);
         HsLog("presets: %s -> %s: %s", from, to, ok ? "moved" : "kept (a preset of that name is there already, or could not move)");
     } while (FindNextFileA(h, &fd));
@@ -739,7 +877,7 @@ void PresetDirInit(const char* modDir) {
     RemoveDirectoryA(old);  // only when empty
 }
 int HsPresetList(char (*names)[48], int max) {
-    char pat[MAX_PATH]; snprintf(pat, sizeof pat, "%s\\*.txt", g_presetDir);
+    char pat[MAX_PATH]; snprintf(pat, sizeof pat, "%s" FP_SEP "*.txt", g_presetDir);
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA(pat, &fd);
     if (h == INVALID_HANDLE_VALUE) return 0;

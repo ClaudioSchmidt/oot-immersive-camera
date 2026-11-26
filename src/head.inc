@@ -168,6 +168,19 @@ void HeadTurn(uintptr_t actor) {
             }
         }
     }
+    // 1.12.174 (user: third person, a sharp turn of his body, his head dragged far behind): the facing step above keeps
+    // the head put in the world, and only the eased, rate-limited step (headRate) brought it back, so a 180 deg body
+    // turn left it up to ~180 deg off his drawn forward for a while. Now never past the neck's range from the drawn
+    // body on any update: held at the range's edge, then eased back as before. Not in add (the animation's own turn)
+    if (!add) {
+        float hy0 = s.hy, pd = g_tune.headDown * PI / 180, pu = g_tune.headUp * PI / 180;
+        s.hy = fminf(fmaxf(s.hy, -ym), ym);
+        s.hp = fminf(fmaxf(s.hp, -pd), pu);
+        static u32 ncN = 0;
+        if (g_tune.log != 0 && fabsf(hy0 - s.hy) > 0.5f * PI / 180 && ncN++ % 5 == 0)
+            FP_LOG("[oot_first_person] head neck range: head %.0f -> %.0f deg from the drawn body (limit %.0f)",
+                   hy0 * 180 / PI, s.hy * 180 / PI, g_tune.headYaw);
+    }
     // 1.12.105 log (user: his neck breaks in rolls / charge attacks set to Camera Normal, and on fast camera turns): every
     // 5th update while an action runs whose camera is Normal (his head still turned to the view) or the head turn's
     // target is 20+ deg from the head

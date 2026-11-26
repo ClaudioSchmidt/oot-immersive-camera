@@ -12,27 +12,39 @@
 // src/platform.hpp. HOST_PC: the host has a mouse and a keyboard (PC key and mouse rows are shown).
 // 1.10.51 menu: plain labels, groups with single actions (body states, animation clips) and "same as group" ticks (overlay.cpp draws it): what plays now, a few live Tune values, the head follow groups. Values
 // change at once; Save writes oot_immersive_camera.txt
+// HSML 2.1 (Phase 5c): the page is built from HSML's menu kit (hsml sdk/hsml_kit.hpp, namespace hsk; its top comment is
+// the rule book), so it looks and behaves as HSML's own pages at every Menu size and window width: section heads
+// (hsk::Section), tooltips and the help box (hsk::Tip into g_help, hsk::HelpBox), reset buttons (hsk::Reset), the
+// binding table (hsk::BeginBinds ...), buttons that ask first (hsk::Confirm), the tab strip (hsk::BeginTabs, ZL / ZR
+// hsk::TabStep), the tools on a group's or an entry's line (hsk::BeginLineTools), choices (hsk::Choice / ChoiceZ), rows
+// and pieces that flow when narrow (hsk::Narrow, hsk::SameLineIfFits). What the kit has no pattern
+// for stays this file's own (the value columns BeginCols / ColCell / SpanW, the Camera Mode / Link header, the Actions
+// and Items lists, the presets list, TextField, the colour row, HelpBackZone's drawing, the walk speed buttons, the
+// exits table) and takes its measures, narrow rule and colours from the kit
 #include "imgui.h"
+#include "hsml_kit.hpp"   // (PC: hsml sdk/ on the include path; Switch: build.sh copies it beside this file)
 
 namespace {  // the menu's own parts; the entry points FpBuildMenu / FpCrosshair / FpDrawCrosshair follow it
 
-// help for the item under the mouse / gamepad cursor: as a tooltip and in the help box at the bottom
+// help for the item under the mouse / gamepad cursor: as a tooltip and in the help box at the bottom (hsk::Tip writes
+// it here: FpMenuPage sets hsk::helpTo)
 const char* g_help;
-void Help(const char* h) {
-    if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) { g_help = h; ImGui::SetItemTooltip("%s", h); }
-}
+// an item of this file's own (not a kit control) for HSML's layout probe (hsk::Probed; nothing in a game)
+void Pr(int line) { hsk::Probed(line, "menu.inc"); }
 // 1.12.9 (open point 2026-11-17, Back angle confused): Back zone width's help with a drawing of the stick circle: up =
 // where you look, the dark wedge around straight back = full Back speed, lighter = rising to 100 % at the side line
 void HelpBackZone(const char* h) {
-    if (!(ImGui::IsItemHovered() || ImGui::IsItemFocused())) return;
+    hsk::Probed(__LINE__, "menu.inc");
+    if (!(ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || ImGui::IsItemFocused())) return;
     g_help = h;
-    if (!ImGui::BeginTooltip()) return;
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24);
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled) || !ImGui::BeginTooltip()) return;
+    float em = hsk::Em();
+    ImGui::PushTextWrapPos(em * hsk::TIP_EM);
     ImGui::TextUnformatted(h);
     ImGui::PopTextWrapPos();
-    float r = ImGui::GetFontSize() * 4;
-    ImVec2 p = ImGui::GetCursorScreenPos(), c(p.x + r + 8, p.y + r + 8);
-    ImGui::Dummy(ImVec2(2 * r + 16, 2 * r + 16 + ImGui::GetFontSize()));
+    float r = em * 4, m = em * 0.4f;
+    ImVec2 p = ImGui::GetCursorScreenPos(), c(p.x + r + m, p.y + r + m);
+    ImGui::Dummy(ImVec2(2 * r + 2 * m, 2 * r + 2 * m + em));
     ImDrawList* d = ImGui::GetWindowDrawList();
     const float pi = 3.14159265f;
     float half = fminf(fmaxf(g_tune.backAngle, 0.f), 180.f) * pi / 360;
@@ -49,17 +61,17 @@ void HelpBackZone(const char* h) {
     wedge(back - half, back + half, IM_COL32(60, 110, 230, 230));
     d->AddCircle(c, r, IM_COL32(220, 220, 220, 255), 48, 1.5f);
     d->AddLine(ImVec2(c.x - r, c.y), ImVec2(c.x + r, c.y), IM_COL32(220, 220, 220, 160));  // side line
-    d->AddTriangleFilled(ImVec2(c.x, c.y - r - 6), ImVec2(c.x - 5, c.y - r + 3), ImVec2(c.x + 5, c.y - r + 3), IM_COL32(255, 220, 90, 255));
-    d->AddText(ImVec2(c.x + r * 0.15f, c.y - r - 4), IM_COL32(255, 220, 90, 255), "view");
+    d->AddTriangleFilled(ImVec2(c.x, c.y - r - em * 0.3f), ImVec2(c.x - em * 0.25f, c.y - r + em * 0.15f), ImVec2(c.x + em * 0.25f, c.y - r + em * 0.15f), IM_COL32(255, 220, 90, 255));
+    d->AddText(ImVec2(c.x + r * 0.15f, c.y - r - em * 0.2f), IM_COL32(255, 220, 90, 255), "view");
     char b[48]; snprintf(b, sizeof b, "%.0f deg zone", g_tune.backAngle);
-    d->AddText(ImVec2(c.x - r, c.y + r + 10), IM_COL32(220, 220, 220, 255), b);
+    d->AddText(ImVec2(c.x - r, c.y + r + em * 0.5f), IM_COL32(220, 220, 220, 255), b);
     ImGui::EndTooltip();
 }
 // 1.12.117: a text field every host can fill. With a keyboard (HOST_PC): ImGui's own input. Without (Switch): a button
 // showing the text; it opens an on-screen keyboard that the pads and the touch screen work. enter: true = returns true
 // when the text is confirmed (Enter / OK), false = whenever it changed
 bool TextField(const char* id, const char* hint, char* buf, int cap, bool enter = false) {
-    if (HOST_PC) return ImGui::InputTextWithHint(id, hint ? hint : "", buf, static_cast<size_t>(cap), enter ? ImGuiInputTextFlags_EnterReturnsTrue : 0);
+    if (HOST_PC) { bool r = ImGui::InputTextWithHint(id, hint ? hint : "", buf, static_cast<size_t>(cap), enter ? ImGuiInputTextFlags_EnterReturnsTrue : 0); Pr(__LINE__); return r; }
     bool changed = false, done = false;
     float w = ImGui::CalcItemWidth();
     ImGui::PushID(id);
@@ -69,6 +81,7 @@ bool TextField(const char* id, const char* hint, char* buf, int cap, bool enter 
     ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
     if (!buf[0]) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     if (ImGui::Button(lab, ImVec2(w, 0))) ImGui::OpenPopup("keys");
+    Pr(__LINE__);
     ImGui::PopStyleColor(buf[0] ? 1 : 2);
     ImGui::PopStyleVar();
     if (ImGui::BeginPopup("keys")) {
@@ -136,106 +149,55 @@ const char* RuleLabel(int r, int age) {
     return nullptr;
 }
 const char* const H_SAME = "Ticked: uses the action group's value. Untick to give this action its own.";  // 1.12.80 (menu v2)
-float ColX() { return ImGui::GetFontSize() * 15; }  // where values / modes line up
 
 // ---- reset buttons (menu, user 2026-11-20: every setting row has a small reset button at its right end) ----
-// A row is RowLabel(...) + its control + Help(...) + a reset call. RowLabel leaves ResetSpace() free at the cell's right
-// end. Short forms (return true when clicked, the value is already back at its default):
+// HSML 2.1 (5c): the kit's hsk::Reset, right after its control: as wide as an X button, its undo arrow, greyed while
+// the value is the default, tooltip "Back to default (<default as shown>)". A control leaves its room with
+// hsk::ControlW / SetNextItemWidth(-hsk::ResetSpace()). Short forms (return true when clicked, the value is already
+// back at its default):
 //   ResetFloat(&v, def, "%.0f deg", scale)   def as the row shows it: fmt gets def * scale
-//   ResetTick(&v, def)    ResetCombo(&i, def, labels)    ResetBtn(valueIsDefault, "%.0f %%", defaultShown) for the rest
+//   ResetTick(&v, def)    ResetBtn(valueIsDefault, "%.0f %%", defaultShown) for the rest (a choice: hsk::Choice has its reset)
 // then set the value yourself: if (ResetBtn(a == defA, "%.0f deg", defA)) a = defA;
-// Greyed out while the value is the default; tooltip "Back to default (<default as shown>)". Defaults: TuneDef() (struct Tune),
-// VIEW_DEF, BIND_DEF, ITEM_DEF, SHIELD_DEF, EXIT_DEF, DefaultProf, RC_EDEF. Fixed-width cells: ResetCore(..., edge false).
+// An Actions tab line goes back to its action group's value: hsk::Reset's third argument, the tooltip's lead (g_backTxt).
+// Defaults: TuneDef() (struct Tune), VIEW_DEF, BIND_DEF, ITEM_DEF, SHIELD_DEF, EXIT_DEF, DefaultProf, RC_EDEF.
 const Tune& TuneDef() { static const Tune t; return t; }
 bool IsDef(float v, float d) { return __builtin_fabsf(v - d) <= 1e-5f * (1.f + __builtin_fabsf(d)); }
-// hsml 2026-11-24 (user: the reset buttons as HSML's menu has them): as wide as an X button, its arrow the same
-constexpr float PI_F = 3.14159265f;
-float ResetW() { return ImGui::CalcTextSize("X").x + ImGui::GetStyle().FramePadding.x * 2; }
-float ResetSpace() { return ResetW() + ImGui::GetStyle().ItemInnerSpacing.x; }
-// a small undo arrow on the item just drawn (the default font has no such glyph)
-void UndoArrow() {
-    // (as HSML's menu draws it: a three-quarter circle with an arrow head at its start)
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-    ImVec2 c((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f);
-    float r = fminf(b.x - a.x, b.y - a.y) * 0.3f, th = fmaxf(1.f, r * 0.22f);
-    ImU32 col = ImGui::GetColorU32(ImGuiCol_Text);
-    dl->PathArcTo(c, r * 0.8f, PI_F * 0.75f, PI_F * 2.25f, 16);
-    dl->PathStroke(col, 0, th);
-    ImVec2 e(c.x + __builtin_cosf(PI_F * 0.75f) * r * 0.8f, c.y + __builtin_sinf(PI_F * 0.75f) * r * 0.8f);
-    dl->AddTriangleFilled(ImVec2(e.x - r * 0.45f, e.y - r * 0.1f), ImVec2(e.x + r * 0.35f, e.y - r * 0.25f), ImVec2(e.x - r * 0.05f, e.y + r * 0.5f), col);
-}
-// the button for the control just drawn; edge: at the cell's right end, else right after the control
-bool ResetCore(bool atDef, bool edge, const char* lead, const char* what) {
-    static char tip[160];
-    ImGuiID id = ImGui::GetItemID();
-    float h = ImGui::GetFrameHeight();
-    float lineX = ImGui::GetCursorScreenPos().x, avail = ImGui::GetContentRegionAvail().x;
-    ImGui::SameLine(0, 0);
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    // 1.12.84 (user: the button drifted away from a tick when the window grew): always right after its control
-    (void)edge; (void)lineX; (void)avail;
-    float x = p.x + ImGui::GetStyle().ItemInnerSpacing.x;
-    ImGui::SetCursorScreenPos(ImVec2(x < p.x ? p.x : x, p.y));
-    ImGui::PushID(id);
-    if (atDef) ImGui::BeginDisabled();
-    bool hit = ImGui::Button("##rst", ImVec2(ResetW(), h));
-    UndoArrow();
-    if (atDef) ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip)) {
-        if (what && what[0]) snprintf(tip, sizeof tip, "%s (%s)", lead, what); else snprintf(tip, sizeof tip, "%s", lead);
-        g_help = tip; ImGui::SetTooltip("%s", tip);
-    }
-    ImGui::PopID();
-    return hit && !atDef;
-}
 bool ResetBtn(bool atDef, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
 bool ResetBtn(bool atDef, const char* fmt, ...) {
     char t[64];
     __builtin_va_list ap; __builtin_va_start(ap, fmt); vsnprintf(t, sizeof t, fmt, ap); __builtin_va_end(ap);
-    return ResetCore(atDef, true, "Back to default", t);
+    return hsk::Reset(atDef, t);
 }
 bool ResetFloat(float* v, float def, const char* fmt, float scale = 1) {
     char t[64]; snprintf(t, sizeof t, fmt, static_cast<double>(def * scale));
-    if (!ResetCore(IsDef(*v, def), true, "Back to default", t)) return false;
+    if (!hsk::Reset(IsDef(*v, def), t)) return false;
     *v = def;
     return true;
 }
 bool ResetTick(float* v, float def) {
-    if (!ResetCore((*v != 0) == (def != 0), true, "Back to default", def != 0 ? "on" : "off")) return false;
+    if (!hsk::Reset((*v != 0) == (def != 0), def != 0 ? "on" : "off")) return false;
     *v = def;
     return true;
 }
-bool ResetCombo(int* v, int def, const char* const* items) {
-    if (!ResetCore(*v == def, true, "Back to default", items[def])) return false;
-    *v = def;
-    return true;
-}
-
-// a settings table: label column, control column (and a 'group' tick column for single actions)
-bool BeginRows(const char* id, bool tick) {
-    if (!ImGui::BeginTable(id, tick ? 3 : 2, ImGuiTableFlags_SizingFixedFit)) return false;
-    if (tick) ImGui::TableSetupColumn("t", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed, ColX());
-    ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthStretch);
-    return true;
-}
+// a label cell of a BeginGrid table (the Debug tab): the label, then the value cell with room for the reset button
 void RowLabel(const char* label, const char* help, float indent = 0) {
     ImGui::TableNextColumn();
     ImGui::AlignTextToFramePadding();
     if (indent > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + indent);
     ImGui::TextUnformatted(label);
-    Help(help);
+    hsk::Probed(__LINE__, "menu.inc");
+    hsk::Tip(help);
     ImGui::TableNextColumn();
-    ImGui::SetNextItemWidth(-ResetSpace());  // room for the reset button
+    ImGui::SetNextItemWidth(-hsk::ResetSpace());  // room for the reset button
 }
 
-// 1.12.5 (menu rework): settings two per line (label | control | label | control), one per line in a narrow window.
-// ImGui moves to the next row by itself after the last column, so a setting is RowLabel + its control; Skip leaves
-// a cell empty. tick: a 'like the group' tick column in front of each label (single actions)
+// 1.12.5 (menu rework): settings two per line (label | control | label | control), one per line in a narrow window
+// (HSML 2.1: the kit's narrow rule, hsk::Narrow; was 40 letters). ImGui moves to the next row by itself after the last
+// column, so a setting is RowLabel + its control; Skip leaves a cell empty. tick: a 'like the group' tick column in
+// front of each label (single actions)
 bool BeginGrid(const char* id, bool tick = false) {
-    int pairs = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 40 ? 1 : 2;
-    if (!ImGui::BeginTable(id, pairs * (tick ? 3 : 2), ImGuiTableFlags_SizingFixedFit)) return false;
+    int pairs = hsk::Narrow() ? 1 : 2;
+    if (!ImGui::BeginTable(id, pairs * (tick ? 3 : 2), ImGuiTableFlags_SizingFixedFit, ImVec2(hsk::Room(), 0))) return false;
     for (int i = 0; i < pairs; i++) {
         if (tick) ImGui::TableSetupColumn("t", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed);
@@ -244,37 +206,24 @@ bool BeginGrid(const char* id, bool tick = false) {
     return true;
 }
 void Skip(bool tick = false) { for (int i = tick ? 3 : 2; i > 0; i--) ImGui::TableNextColumn(); }
-bool g_confirmHov;  // the last ConfirmButton was hovered (HelpC)
-void Help(const char* h);
-// Help for the ConfirmButton just drawn (its popup may have drawn items after it)
-void HelpC(const char* h) { if (g_confirmHov) { g_help = h; ImGui::SetTooltip("%s", h); } }
-// 1.12.154 (user): what changes several settings at once asks in a small popup: the question, Yes / Cancel (was: press
-// twice). ConfirmAsk: the popup opened with ImGui::OpenPopup(id) in the same ID scope; true on Yes
+// 1.12.154 (user): what changes several settings at once asks first. On a list's line (an entry's Remove, a group's
+// back to default) in a small popup: the question, Yes / Cancel; ConfirmAsk: the popup opened with
+// ImGui::OpenPopup(id) in the same ID scope; true on Yes. A button of its own (Reset sorting, the footer's resets, a
+// preset's Delete / Overwrite) asks with hsk::Confirm (HSML 2.1: the question under the button, as HSML's pages)
 bool ConfirmAsk(const char* id, const char* ask) {
     bool yes = false;
     if (ImGui::BeginPopup(id)) {
-        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24);
+        ImGui::PushTextWrapPos(hsk::Em() * 24);
         ImGui::TextUnformatted(ask);
         ImGui::PopTextWrapPos();
-        if (ImGui::Button("Yes")) { yes = true; ImGui::CloseCurrentPopup(); }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+        hsk::Probed(__LINE__, "menu.inc");
+        if (hsk::Button("Yes")) { yes = true; ImGui::CloseCurrentPopup(); }
+        hsk::SameLineIfFits(hsk::ButtonW("Cancel"));
+        if (hsk::Button("Cancel")) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
     return yes;
 }
-// a button that asks first (ask null: "<label>?")
-bool ConfirmButton(const char* label, const char* id, const char* ask = nullptr) {
-    char buf[96]; snprintf(buf, sizeof buf, "%s###%s", label, id);
-    if (ImGui::Button(buf)) ImGui::OpenPopup(id);
-    bool hov = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip);
-    char q[128];
-    if (!ask) { snprintf(q, sizeof q, "%s?", label); ask = q; }
-    bool yes = ConfirmAsk(id, ask);
-    g_confirmHov = hov;
-    return yes;
-}
-
 // 1.12.19 (user 2026-11-19: which options work together): an entry's camera settings as options, a main option and the
 // sub-options it uses. Each option lists PFIELDS indices: [0] its main field (-1: none), then its sub-options (-1 ends).
 // Sub-options the chosen Camera mode doesn't use (PField.show) are hidden; their values stay
@@ -320,28 +269,15 @@ bool ProfWidget(Prof& tgt, int f, const char* help) {
         float d = PfVal(f, v) * pf.scale;  // glides: a softness of General shows its value
         if (ImGui::SliderFloat("##v", &d, pf.lo, pf.hi, pf.fmt)) { v = d / pf.scale; __builtin_memcpy(a, &v, 4); ch = true; }
     }
-    Help(help);
+    Pr(__LINE__);
+    hsk::Tip(help);
     return ch;
 }
 int OwnLines(u32 m) { int n = 0; for (; m; m &= m - 1) n++; return n; }
-// a tree line with a value lined up at ColX
-bool TreeRow(const char* id, const char* label, const char* right, const char* help) {
-    bool open = ImGui::TreeNode(id, "%s", label);
-    Help(help);
-    if (right && right[0]) { ImGui::SameLine(ColX() + ImGui::GetFontSize() * 3); ImGui::TextDisabled("%s", right); }
-    return open;
-}
-// a 0..1 value shown as 0..100 %
-bool SliderPct(const char* id, float* v, float lo = 0, float hi = 1) {
-    float d = *v * 100;
-    if (!ImGui::SliderFloat(id, &d, lo * 100, hi * 100, "%.0f %%", ImGuiSliderFlags_AlwaysClamp)) return false;
-    *v = d / 100;
-    return true;
-}
-// a 0 / 1 Tune value as a checkbox
+// a 0 / 1 Tune value as a tick box (hsk::Tick takes a bool)
 bool Tick(const char* id, float* v) {
     bool on = *v != 0;
-    if (!ImGui::Checkbox(id, &on)) return false;
+    if (!hsk::Tick(id, &on)) return false;
     *v = on ? 1.f : 0.f;
     return true;
 }
@@ -432,6 +368,8 @@ float g_labW;               // its label column: its widest label showing
 float g_labSeen[MT_CTRL + 1];  // the widest label drawn there last frame (the hand-written rows')
 bool LvOn(int lvl) { return lvl == LV_BASIC || g_menuAdv; }
 bool SetShown(const SetMenu& m, int tab, int sec) { return m.label && m.tab == tab && m.sec == sec && !(m.fl & MF_CELL) && LvOn(m.lvl) && (HOST_PC || !(m.fl & MF_PC)); }
+// HSML 2.1 (5c): the kit's label column (hsk::LabelColumn's rule): the widest label + 1 em, at most hsk::LABEL_MAX of the
+// room (a longer label wraps inside it). Called where the tab's rows start (it measures the room there)
 void LabBegin(int tab) {
     g_labTab = tab;
     float w = g_labSeen[tab];
@@ -440,24 +378,38 @@ void LabBegin(int tab) {
         const SetMenu& m = SET[i].m;
         if (m.label && m.tab == tab && !(m.fl & MF_CELL) && LvOn(m.lvl) && (HOST_PC || !(m.fl & MF_PC))) w = fmaxf(w, ImGui::CalcTextSize(m.label).x);
     }
-    g_labW = w + ImGui::GetFontSize();
+    g_labW = hsk::Mn(w + hsk::Em(), hsk::Room() * hsk::LABEL_MAX);
 }
 // the three columns; h1 / h2: heads of the two value columns (none: no head row), both: g_both
 // 1.12.113 (user: windows more responsive): too narrow for two value columns, a row's values stack in one column, the
-// second below the first, each after its head (First person / Third person, Young / Adult) in small dim letters
-bool g_stack;
+// second below the first, each after its head (First person / Third person, Young / Adult) in small dim letters.
+// HSML 2.1 (5c): the kit's rules: "too narrow" is hsk::Narrow (was the label column + 32 letters); and as the kit's
+// rows (hsk::Row), when less than hsk::CONTROL_MIN_EM letters are left beside the label column, a row's values go
+// below its label at the row's full width (g_below: a table of one column, the values in a row of their own)
+bool g_stack, g_below;
+bool g_valRow;              // g_below: the row being drawn has its values' row already
 const char* g_head[2];
 char g_tag[2][16];
 float g_tagW;
-bool ColsNarrow(float labW) { return ImGui::GetContentRegionAvail().x < labW + ImGui::GetFontSize() * 32; }
+// the value cell of the row being drawn (column 1; g_below: the row under its label)
+void ValCell() {
+    if (!g_below) { ImGui::TableSetColumnIndex(1); return; }
+    if (!g_valRow) { ImGui::TableNextRow(); g_valRow = true; }
+    ImGui::TableSetColumnIndex(0);
+}
+// a second line of values for the row being drawn (the walk speed's slider under its buttons)
+void ValNextRow() {
+    ImGui::TableNextRow();
+    g_valRow = true;
+    ImGui::TableSetColumnIndex(g_below ? 0 : 1);
+}
 // value k (0, 1) of the row being drawn: its cell (or, stacked, its line in the one value cell)
 void ColCell(int k) {
     if (!g_stack) { ImGui::TableSetColumnIndex(1 + k); return; }
-    ImGui::TableSetColumnIndex(1);
+    ValCell();
     if (!g_head[0]) return;
     float x0 = ImGui::GetCursorPosX();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("%s", g_tag[k]);
+    hsk::Label(g_tag[k], hsk::HintCol());
     ImGui::SameLine();
     ImGui::SetCursorPosX(x0 + g_tagW);
 }
@@ -465,7 +417,9 @@ bool BeginCols(const char* id, const char* h1 = nullptr, const char* h2 = nullpt
                const char* help1 = nullptr, const char* help2 = nullptr) {
     g_both = nullptr;
     g_colDis[0] = g_colDis[1] = false;
-    g_stack = ColsNarrow(g_labW);
+    g_stack = hsk::Narrow();
+    g_below = hsk::Room() - g_labW < hsk::CONTROL_MIN_EM * hsk::Em();
+    g_valRow = false;
     g_head[0] = h1; g_head[1] = h2;
     g_tagW = 0;
     for (int k = 0; k < 2 && h1; k++) {  // stacked: each value after its head's first word
@@ -475,72 +429,80 @@ bool BeginCols(const char* id, const char* h1 = nullptr, const char* h2 = nullpt
         g_tag[k][n] = 0;
         g_tagW = fmaxf(g_tagW, ImGui::CalcTextSize(g_tag[k]).x + ImGui::GetStyle().ItemSpacing.x);
     }
-    // NoClip: a control with one value may reach over both value columns
-    if (!ImGui::BeginTable(id, g_stack ? 2 : 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoClip)) return false;
-    ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed, g_labW);
-    ImGui::TableSetupColumn("a", ImGuiTableColumnFlags_WidthStretch);
-    if (!g_stack) ImGui::TableSetupColumn("b", ImGuiTableColumnFlags_WidthStretch);
+    // NoClip: a control with one value may reach over both value columns (SpanW). The table's width is the room: a
+    // control that spans both value columns is counted in the first, so ImGui would think the table wants more
+    if (!ImGui::BeginTable(id, g_below ? 1 : g_stack ? 2 : 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoClip, ImVec2(hsk::Room(), 0))) return false;
+    if (g_below) ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthStretch);
+    else {
+        ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed, g_labW);
+        ImGui::TableSetupColumn("a", ImGuiTableColumnFlags_WidthStretch);
+        if (!g_stack) ImGui::TableSetupColumn("b", ImGuiTableColumnFlags_WidthStretch);
+    }
     if (h1 && g_stack) g_both = both;
     else if (h1) {
         g_both = both;
+        ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);   // (as the kit's binding table: the heads are no stop for the pad)
         ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-        ImGui::TableSetColumnIndex(1); ImGui::TableHeader(h1); if (help1) Help(help1);
-        ImGui::TableSetColumnIndex(2); ImGui::TableHeader(h2); if (help2) Help(help2);
+        ImGui::TableSetColumnIndex(1); ImGui::TableHeader(h1); Pr(__LINE__); hsk::Tip(help1);
+        ImGui::TableSetColumnIndex(2); ImGui::TableHeader(h2); Pr(__LINE__); hsk::Tip(help2);
+        ImGui::PopItemFlag();
     }
     return true;
 }
 // 1.12.148: a view table: one value column (the header above chose the view). 1.12.160: no "both views" note any more
 bool BeginViewCols(const char* id) { return BeginCols(id); }
-void EndCols() { ImGui::EndTable(); g_both = nullptr; g_colDis[0] = g_colDis[1] = false; g_stack = false; g_head[0] = g_head[1] = nullptr; }
-// a row's label (column 0); its values follow with TableSetColumnIndex(1) / (2)
+void EndCols() { ImGui::EndTable(); g_both = nullptr; g_colDis[0] = g_colDis[1] = false; g_stack = g_below = g_valRow = false; g_head[0] = g_head[1] = nullptr; }
+// a row's label (column 0, wrapped inside it); its values follow with ValCell() / ColCell(k)
 void VLabel(const char* label, const char* help) {
     ImGui::TableNextRow();
+    g_valRow = false;
     ImGui::TableSetColumnIndex(0);
     ImGui::AlignTextToFramePadding();
+    ImGui::PushTextWrapPos(0.f);
     ImGui::TextUnformatted(label);
-    Help(help);
+    ImGui::PopTextWrapPos();
+    Pr(__LINE__);
+    hsk::Tip(help);
     g_labSeen[g_labTab] = fmaxf(g_labSeen[g_labTab], ImGui::CalcTextSize(label).x);
 }
 // 1.12.137: a sub-heading row inside a table (its rows below keep the table's columns: "On ground" / "On horse")
 void SubHead(const char* t) {
     ImGui::TableNextRow();
+    g_valRow = false;
     ImGui::TableSetColumnIndex(0);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("%s", t);
+    hsk::Label(t, hsk::HintCol());
 }
 // in value column 1: the width from here to the end of value column 2
 float SpanW() {
-    if (g_stack) return ImGui::GetContentRegionAvail().x;
+    if (g_stack) return hsk::Room();
     float x = ImGui::GetCursorScreenPos().x;
     ImGui::TableSetColumnIndex(2);
-    float r = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    float r = ImGui::GetCursorScreenPos().x + hsk::Room();
     ImGui::TableSetColumnIndex(1);
     return r - x;
 }
 // one value of a table row: its control (slider, tick or choice, by SetMenu) and its reset button, in the cell that is
 // open. p: the value (the entry's own, its third person or young Link's). w: the room it takes (0 = the cell's).
 // True = changed
-bool SetCtlD(const Setting& e, float* p, float def, const char* id, float w = 0, bool dis = false);
+bool SetCtlD(const Setting& e, float* p, float def, const char* id, float w = 0, bool dis = false, const char* lead = nullptr);
 bool SetCtl(const Setting& e, float* p, const char* id, float w = 0, bool dis = false) { return SetCtlD(e, p, SetDefP(p), id, w, dis); }
-// 1.12.160: p may be a copy (a slot's value): def = its field's default
-bool SetCtlD(const Setting& e, float* p, float def, const char* id, float w, bool dis) {
+// 1.12.160: p may be a copy (a slot's value): def = its field's default. lead: the reset's tooltip when def is no default
+// (the horse rows: "Back to the value on the ground")
+bool SetCtlD(const Setting& e, float* p, float def, const char* id, float w, bool dis, const char* lead) {
     const SetMenu& m = e.m;
     bool ch = false;
     ImGui::PushID(id);
     if (dis) ImGui::BeginDisabled();
-    if (m.fmt || m.opts) ImGui::SetNextItemWidth(w > 0 ? w - ResetSpace() : -ResetSpace());
     if (m.opts) {
+        // a choice: hsk::ChoiceZ, its names from SetMenu.opts (ImGui's "a\0b\0" list)
         int v = static_cast<int>(*p + 0.5f), d = static_cast<int>(def + 0.5f);
-        if (ImGui::Combo("##v", &v, m.opts)) { *p = static_cast<float>(v); ch = true; }
-        Help(m.help);
-        const char* dn = m.opts;
-        for (int k = 0; k < d && *dn; k++) dn += __builtin_strlen(dn) + 1;
-        if (ResetCore(v == d, true, "Back to default", dn)) { *p = def; ch = true; }
+        if (hsk::ChoiceZ("##v", &v, m.opts, m.help, &d, w)) { *p = v == d ? def : static_cast<float>(v); ch = true; }
     } else if (!m.fmt) {
         ch = Tick("##v", p);
-        Help(m.help);
+        hsk::Tip(m.help);
         if (ResetTick(p, def)) ch = true;
     } else {
+        hsk::ControlW(w, true);
         // "none" (SetMenu.zero): the value 0, at the slider's left end (zeroBelow: a file value below it; those rows
         // show the file's unit, mul 1)
         auto none = [&](float v) { return m.zero && (e.zeroBelow > 0 ? v < e.zeroBelow : v == 0); };
@@ -549,26 +511,56 @@ bool SetCtlD(const Setting& e, float* p, float def, const char* id, float w, boo
             *p = e.zeroBelow > 0 && d < e.zeroBelow ? 0.f : (d - m.add) / m.mul;
             ch = true;
         }
-        if (m.fl & MF_BACKZONE) HelpBackZone(m.help); else Help(m.help);
+        if (m.fl & MF_BACKZONE) HelpBackZone(m.help); else { Pr(__LINE__); hsk::Tip(m.help); }
         char t[64];
         if (none(def)) snprintf(t, sizeof t, "%s", m.zero); else snprintf(t, sizeof t, m.fmt, static_cast<double>(def * m.mul + m.add));
-        if (ResetCore(IsDef(*p, def), true, "Back to default", t)) { *p = def; ch = true; }
+        if (hsk::Reset(IsDef(*p, def), t, lead)) { *p = def; ch = true; }
     }
     if (dis) ImGui::EndDisabled();
     ImGui::PopID();
     return ch;
 }
 // 1.12.160 (phase 15b): the header (MenuHeader) on top of Start / Camera / Link / Actions / Items, outside the tab's
-// scroll area: two rows, each a label, two buttons (the chosen one bright, as 1.12.149) and its Apply to both tick
+// scroll area: two rows, each a label, two buttons (the chosen one bright, as 1.12.149) and its Apply to both tick.
+// HSML 2.1 (5c): the kit's rules: one label column (hsk::LabelColumn); the buttons go under the label when they don't
+// fit beside it (as hsk::Row), the second under the first and the tick on the next line when they don't fit
+// (hsk::SameLineIfFits)
+// (user 2026-11-26: "Apply to both" went below its buttons too soon) the tick as a chain button, a square beside the two
+// buttons: two links joined and bright = an edit sets both, apart and dim = only the chosen one. Drawn here: the
+// menu's font has no such sign
+bool ChainBtn(bool* v, const char* help) {
+    const ImGuiStyle& st = ImGui::GetStyle();
+    float h = ImGui::GetFrameHeight();
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImVec2 size(h * 1.5f, h);
+    ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[*v ? ImGuiCol_Button : ImGuiCol_FrameBg]);
+    bool hit = ImGui::Button("##chain", size);
+    ImGui::PopStyleColor();
+    Pr(__LINE__);
+    hsk::Tip(help);
+    if (hit) *v = !*v;
+    ImU32 col = ImGui::GetColorU32(*v ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+    float lw = h * 0.44f, lh = h * 0.28f, th = fmaxf(1.5f, h * 0.08f);
+    float off = *v ? lw * 0.3f : lw * 0.62f;   // joined: the links overlap; apart: a gap between them
+    ImVec2 c(p.x + size.x * 0.5f, p.y + size.y * 0.5f);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    for (int k = -1; k <= 1; k += 2) {
+        float cx = c.x + static_cast<float>(k) * off;
+        dl->AddRect(ImVec2(cx - lw * 0.5f, c.y - lh * 0.5f), ImVec2(cx + lw * 0.5f, c.y + lh * 0.5f), col, lh * 0.5f, 0, th);
+    }
+    return hit;
+}
 void HeaderRow(const char* lab, float labW, float bw, const char* const* names, int* cur, bool* link, const char* hSel, const char* hLink, const char* id) {
     const ImGuiStyle& st = ImGui::GetStyle();
+    float gap = hsk::Em() * 0.1f;   // (the two buttons stand together)
     ImGui::PushID(id);
     float x0 = ImGui::GetCursorPosX();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(lab); Help(hSel);
-    ImGui::SameLine(x0 + labW);
+    float chainW = ImGui::GetFrameHeight() * 1.5f + ImGui::GetStyle().ItemSpacing.x;
+    bool below = hsk::Room() - labW < bw * 2 + gap + chainW;
+    hsk::Label(lab); hsk::Tip(hSel);
+    if (!below) ImGui::SameLine(x0 + labW);
     for (int v = 0; v < 2; v++) {
-        if (v) ImGui::SameLine(0, 2.f);
+        if (v) hsk::SameLineIfFits(bw, gap);
         bool on = *cur == v;
         char b[48];
         snprintf(b, sizeof b, "%s##b%d", names[v], v);
@@ -576,54 +568,68 @@ void HeaderRow(const char* lab, float labW, float bw, const char* const* names, 
             ImGui::PushStyleColor(ImGuiCol_Text, st.Colors[ImGuiCol_TextDisabled]);
             ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[ImGuiCol_FrameBg]);
         } else ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[ImGuiCol_ButtonActive]);
-        if (ImGui::Button(b, ImVec2(bw, 0))) *cur = v;
+        if (hsk::Button(b, hSel, bw)) *cur = v;
         ImGui::PopStyleColor(on ? 1 : 2);
-        Help(hSel);
     }
-    ImGui::SameLine(0, st.ItemSpacing.x * 3);
-    if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize("Apply to both").x + ImGui::GetFrameHeight() * 2) ImGui::NewLine();
-    ImGui::Checkbox("Apply to both", link); Help(hLink);
+    ImGui::SameLine();
+    ChainBtn(link, hLink);
     ImGui::PopID();
 }
 void MenuHeader() {
     const char* hV = "Which camera mode the settings below show and change: First Person (through his eyes) or Third Person (the camera behind him). Opening the menu chooses the one you play in.";
-    const char* hVL = "On: an edit sets First and Third Person alike.\nOff: an edit sets only the camera mode chosen here.";
+    const char* hVL = "Apply to both.\nLinked: an edit sets First and Third Person alike.\nNot linked: an edit sets only the camera mode chosen here.";
     const char* hA = "Which Link the settings below show and change: child or adult. Opening the menu chooses the Link you play.";
-    const char* hAL = "On: an edit sets child and adult Link alike.\nOff: an edit sets only the Link chosen here.";
-    const ImGuiStyle& st = ImGui::GetStyle();
-    float labW = fmaxf(ImGui::CalcTextSize("Camera Mode:").x, ImGui::CalcTextSize("Link:").x) + st.ItemSpacing.x;
+    const char* hAL = "Apply to both.\nLinked: an edit sets child and adult Link alike.\nNot linked: an edit sets only the Link chosen here.";
+    static const char* const LABS[2] = {"Camera Mode:", "Link:"};
+    float labW = hsk::LabelColumn(LABS, 2).labelW;
     float bw = 0;
-    for (int v = 0; v < 2; v++) bw = fmaxf(bw, fmaxf(ImGui::CalcTextSize(MV_NAME[v]).x, ImGui::CalcTextSize(MA_NAME[v]).x));
-    bw += st.FramePadding.x * 2;
+    for (int v = 0; v < 2; v++) bw = fmaxf(bw, fmaxf(hsk::ButtonW(MV_NAME[v]), hsk::ButtonW(MA_NAME[v])));
+    hsk::Section("Edit");
     HeaderRow("Camera Mode:", labW, bw, MV_NAME, &g_mv, &g_viewLink, hV, hVL, "hv");
     HeaderRow("Link:", labW, bw, MA_NAME, &g_ma, &g_ageLink, hA, hAL, "ha");
-    ImGui::Separator();
 }
 // 1.12.160 (15b): a row only one camera mode uses (or the glide between them): kept the same in both modes (an edit
 // sets both, EditMask(true)), greyed with the reason while the other mode is chosen. view -1: a row of both modes
 struct RowOwnT { int view; const char* why; };
-bool RowTpCam(const SetMenu& m) { return m.tab == MT_CAMERA && (m.sec == MS_TP || m.sec == MS_GCAM); }
+bool RowTpCam(const SetMenu& m) { return m.tab == MT_CAMERA && (m.sec == MS_TP || m.sec == MS_TPH || m.sec == MS_GCAM); }
 RowOwnT RowOwn(const Setting& e) {
     if (e.m.fl & MF_FP) return {0, "Only used through his eyes: choose First Person at the top to change it."};
     if (e.p == &g_view.swIn) return {0, "The glide into his eyes: choose First Person at the top to change it."};
     if (e.p == &g_view.headHide) return {0, "Part of the glide into his eyes (and back out): choose First Person at the top to change it."};
     if (e.p == &g_view.swOut) return {1, "The glide out to the camera behind him: choose Third Person at the top to change it."};
-    if (e.p == &g_tune.aimToFp) return {1, "Aiming while the camera is behind him (or in Original Style): choose Third Person at the top to change it."};
+    if (e.p == &g_tune.aimToFp) return {1, "Aiming while the camera is behind him: choose Third Person at the top to change it."};
     if (RowTpCam(e.m)) return {1, "The camera behind him: choose Third Person at the top to change it."};
     return {-1, nullptr};
 }
 float OwnNoteW() { return ImGui::CalcTextSize("Third Person only").x + ImGui::GetStyle().ItemSpacing.x * 2; }
 void OwnNote(const RowOwnT& o) {
     ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("%s", o.view ? "Third Person only" : "First Person only");
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) { g_help = o.why; ImGui::SetTooltip("%s", o.why); }
+    hsk::Label(o.view ? "Third Person only" : "First Person only", hsk::HintCol());
+    hsk::Tip(o.why, true);
 }
-// a slot row's control: the chosen slot's value; a change goes to the slots EditMask gives. True = changed
+// (user 2026-11-25) the third person camera on the horse: each horse row and its row on the ground
+float* const HORSE_ROW[5][2] = {{&g_tune.tpDistH, &g_tune.tpDist}, {&g_tune.tpHeightH, &g_tune.tpHeight},
+    {&g_tune.tpSideH, &g_tune.tpSide}, {&g_tune.tpTiltH, &g_tune.tpTilt}, {&g_tune.tpLagH, &g_tune.tpLag}};
+int HorseGround(const Setting& e) { for (auto& h : HORSE_ROW) if (e.p == h[0]) return SetOf(h[1]); return -1; }
+// "Own values on horseback" switched on: the horse rows still at their defaults start from the values on the ground, in
+// the slots the edit went to (a value set before stays)
+void HorseFromGround(unsigned mask) {
+    SlotCapture();
+    for (auto& h : HORSE_ROW) {
+        int i = SetOf(h[0]), g = SetOf(h[1]);
+        if (i < 0 || g < 0) continue;
+        for (int sl = 0; sl < SLOT_N; sl++)
+            if ((mask >> sl & 1) && g_slot[i][sl] == SetDefP(SlotField(SET[i], sl))) g_slot[i][sl] = g_slot[g][sl];
+    }
+    SlotApply(SlotNow());
+}
+// a slot row's control: the chosen slot's value; a change goes to the slots EditMask gives. True = changed. A horse row's
+// reset goes back to the chosen slot's value on the ground
 bool SlotCtl(const Setting& e, const char* id, float w, bool dis, bool allViews) {
-    int i = static_cast<int>(&e - SET), c = MSel();
+    int i = static_cast<int>(&e - SET), c = MSel(), g = HorseGround(e);
     float v = SlotVal(i, c);
-    if (!SetCtlD(e, &v, SetDefP(SlotField(e, c)), id, w, dis)) return false;
+    float def = g >= 0 ? SlotVal(g, c) : SetDefP(SlotField(e, c));
+    if (!SetCtlD(e, &v, def, id, w, dis, g >= 0 ? "Back to the value on the ground" : nullptr)) return false;
     SlotSet(i, EditMask(allViews), v);
     return true;
 }
@@ -636,8 +642,14 @@ void SetRow(const Setting& e) {
     VLabel(m.label, m.help);
     // 1.12.156 (user: Head / Body while walking sliders not the full width): a slider or choice spans both value columns
     bool wide = m.fmt || m.opts;
-    ImGui::TableSetColumnIndex(1);
-    if (SlotRow(e)) {
+    ValCell();
+    if (e.p == &g_tune.aimToFp && g_fpMode == FM_ORIGINAL) {
+        // (user 2026-11-25) Original Style always aims through his eyes: the tick shows on and greyed (a copy: the stored
+        // tick, Immersive Camera's, stays as it is)
+        float one = 1.f;
+        SetCtlD(e, &one, 1.f, "v", 0.f, true);
+        hsk::Tip("Always on in Original Style: it always aims through his eyes. For the game's own aiming choose View: Default Game Camera.", true);
+    } else if (SlotRow(e)) {
         RowOwnT o = RowOwn(e);
         bool other = o.view >= 0 && o.view != g_mv, note = other && !RowTpCam(m);  // (the Third person camera section says it once)
         bool dis = g_colDis[0] || other;
@@ -679,45 +691,44 @@ void WalkRows() {
     const char* hB = "The Walk button's speeds, as a share of his normal speed. Tap / Double tap: each press goes off -> Speed 1 -> Speed 2 (when on) -> off. Hold uses Speed 1. Pick a speed to set it below.";
     ImGui::PushID("walksp");
     VLabel("Walk speeds", hB);
-    ImGui::TableSetColumnIndex(1);
-    float bw = (SpanW() - ResetSpace() - 2.f) / 2;  // 1.12.156 (user): the buttons as wide as the slider below
+    ValCell();
+    float gap = hsk::Em() * 0.1f;   // (the two buttons stand together)
+    float bw = (SpanW() - hsk::ResetSpace() - gap) / 2;  // 1.12.156 (user): the buttons as wide as the slider below
     if (g_walkSel > 1) g_walkSel = 0;
     for (int k = 0; k < 2; k++) {
-        if (k) ImGui::SameLine(0, 2.f);
+        if (k) ImGui::SameLine(0, gap);
         bool on = k == 0 || *sp[k] > 0, sel = g_walkSel == k;
         char lab[24]; snprintf(lab, sizeof lab, "Speed %d##ws%d", k + 1, k);
         int pc = 1;
         if (sel) ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[ImGuiCol_ButtonActive]);
         else { ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[ImGuiCol_FrameBg]); if (!on) { ImGui::PushStyleColor(ImGuiCol_Text, st.Colors[ImGuiCol_TextDisabled]); pc = 2; } }
-        if (ImGui::Button(lab, ImVec2(bw, 0))) g_walkSel = k;
+        if (hsk::Button(lab, k == 0 ? "Speed 1: always on (Hold uses it)." : on ? "On: one more press of the Walk button after Speed 1 goes here, the next one walking is off. Pick it to change it below." : "Off: pick it, then tick On below.", bw)) g_walkSel = k;
         ImGui::PopStyleColor(pc);
-        Help(k == 0 ? "Speed 1: always on (Hold uses it)." : on ? "On: one more press of the Walk button after Speed 1 goes here, the next one walking is off. Pick it to change it below." : "Off: pick it, then tick On below.");
     }
     int k = g_walkSel;
     bool on = k == 0 || *sp[k] > 0;
-    ImGui::TableNextRow();
-    ImGui::TableSetColumnIndex(1);
+    ValNextRow();
     if (k > 0) {
         bool t = on;
-        if (ImGui::Checkbox("On##wson", &t)) {
+        if (hsk::Tick("On##wson", &t, "Switches this walk speed on or off.")) {
             if (t) *sp[k] = last[k] > 0 ? last[k] : 0.75f;
             else { last[k] = *sp[k]; *sp[k] = 0; if (g_walkStep > k) WalkOff(); }
             on = t;
         }
-        Help("Switches this walk speed on or off.");
         ImGui::SameLine();
     }
     float d = (on ? *sp[k] : last[k]) * 100;
-    float w = SpanW() - ResetSpace();  // both value columns (the cbtn table has three)
+    float w = SpanW() - hsk::ResetSpace();  // both value columns (the cbtn table has three)
     if (!on) ImGui::BeginDisabled();
     ImGui::SetNextItemWidth(w);
     char fmt[24]; snprintf(fmt, sizeof fmt, "Speed %d: %%.0f %%%%", k + 1);
     if (ImGui::SliderFloat("##wsv", &d, 1, 100, fmt, ImGuiSliderFlags_AlwaysClamp)) { if (on) *sp[k] = d / 100; else last[k] = d / 100; }
-    Help(hB);
+    Pr(__LINE__);
+    hsk::Tip(hB);
     if (!on) ImGui::EndDisabled();
     char t[32];
     if (def[k] > 0) snprintf(t, sizeof t, "%.0f %%", static_cast<double>(def[k] * 100)); else snprintf(t, sizeof t, "off");
-    if (ResetCore(IsDef(*sp[k], def[k]), true, "Back to default", t)) {
+    if (hsk::Reset(IsDef(*sp[k], def[k]), t)) {
         if (*sp[k] > 0) last[k] = *sp[k];
         *sp[k] = def[k];
         if (k > 0 && def[k] <= 0 && g_walkStep > k) WalkOff();
@@ -733,7 +744,7 @@ int SetCount(int tab, int sec) {
 // showing now; view: the heads First person | Third person
 bool BeginSec(const char* title, int tab, int sec, int hand, bool view) {
     if (SetCount(tab, sec) + hand == 0) return false;
-    ImGui::SeparatorText(title);
+    hsk::Section(title);
     return view ? BeginViewCols(title) : BeginCols(title);
 }
 // a feature's row (FEAT, [move] feature_*): a tick for first person and one for third person
@@ -748,16 +759,16 @@ void FeatRow(int f, const char* label, const char* help) {
     VLabel(label, help);
     int i = SlotFeatRow(f);
     if (i >= 0) {
-        ImGui::TableSetColumnIndex(1);
+        ValCell();
         float v = SlotVal(i, MSel());
-        bool ch = Tick("##t", &v); Help(help);
+        bool ch = Tick("##t", &v); hsk::Tip(help);
         if (ResetTick(&v, D.*FEAT[f][g_mv])) ch = true;
         if (ch) SlotSet(i, EditMask(), v);
     } else
         for (int v = 0; v < 2; v++) {
             float* p = &(g_tune.*FEAT[f][v]);
             ColCell(v);
-            Tick(v ? "##tp" : "##fp", p); Help(help);
+            Tick(v ? "##tp" : "##fp", p); hsk::Tip(help);
             ResetTick(p, D.*FEAT[f][v]);
         }
     ImGui::PopID();
@@ -766,60 +777,69 @@ void FeatRow(int f, const char* label, const char* help) {
 // ---- Start: the view and the most used rows (menu-v3.md section 4; Preset, Invert, Menu size: R6) ----
 void TabStart() {
     LabBegin(MT_START);
+    // (user 2026-11-26) the tab in sections with a keyword each: Mode, Look, Crosshair (not its row's own name)
+    hsk::Section("Mode");
     if (BeginCols("sview")) {
         // menu v2 step 6: the views. Picking one starts in it: Immersive Camera with first person on, the others off.
         // 1.12.147 (user): First person + Third person = Immersive Camera
         const char* hM = "Immersive Camera: through his eyes or the mod's camera behind him; the first person button or zooming in / out switches.\nOriginal Style: the game's view, first person when you aim, press the camera mode button or zoom all the way in.\nDefault Game Camera: the mod changes no camera but its distance when you zoom; first person by the camera mode button or zooming all the way in.";
         static const char* const FM_LABEL[FM_N] = {"Immersive Camera", "Original Style", "Default Game Camera"};
+        static const char* const FM_HELP[FM_N] = {
+            "Immersive Camera: through his eyes or the mod's camera behind him; the first person button or zooming in / out switches.",
+            "Original Style: the game's view, first person when you aim, press the camera mode button or zoom all the way in.",
+            "Default Game Camera: the mod changes no camera but its distance when you zoom; first person by the camera mode button or zooming all the way in."};
         VLabel("View", hM);
-        ImGui::TableSetColumnIndex(1);
-        ImGui::SetNextItemWidth(-ResetSpace());
-        if (ImGui::Combo("##fm", &g_fpMode, FM_LABEL, FM_N)) s.toggled = g_fpMode == FM_IMM;
-        Help(hM);
-        if (ResetBtn(g_fpMode == FM_IMM, "%s", FM_LABEL[FM_IMM])) { g_fpMode = FM_IMM; s.toggled = true; }
-        // 1.12.16 (user): first person on / off in the menu itself (as the first person button; saved with Save)
-        // 1.12.147: one first person on / off for every View (kept by the state file)
-        const char* hOn = "First person on / off: the same as the first person button.";
-        bool* fpn = &s.toggled;
-        ColCell(1);
-        ImGui::Checkbox("First person now", fpn); Help(hOn);
-        { bool dflt = g_fpMode == FM_IMM; if (ResetBtn(*fpn == dflt, dflt ? "on" : "off")) *fpn = dflt; }  // what picking the view sets
+        ValCell();
+        const int defM = FM_IMM;   // (its reset: Immersive Camera, first person on, as picking it)
+        // (user 2026-11-26: people do not find the dropdown) the views as buttons side by side, as the header's camera
+        // mode buttons: the chosen one bright, the others dim; a click applies at once. One name wider than its share
+        // of the row: the buttons go below each other at the row's full width. "First person now" is gone (user): the
+        // first person button and picking a view set it
+        {
+            const ImGuiStyle& st = ImGui::GetStyle();
+            float gap = hsk::Em() * 0.1f;
+            float full = SpanW() - hsk::ResetSpace();
+            const int n = FM_N;
+            float bw = (full - gap * static_cast<float>(n - 1)) / static_cast<float>(n);
+            bool stackV = false;
+            for (int i = 0; i < FM_N; i++) stackV = stackV || ImGui::CalcTextSize(FM_LABEL[i]).x + st.FramePadding.x * 2 > bw;
+            if (stackV) bw = full;
+            for (int i = 0; i < FM_N; i++) {
+                if (i && !stackV) ImGui::SameLine(0, gap);
+                bool on = g_fpMode == i;
+                char b[48];
+                snprintf(b, sizeof b, "%s##fm%d", FM_LABEL[i], i);
+                if (!on) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, st.Colors[ImGuiCol_TextDisabled]);
+                    ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[ImGuiCol_FrameBg]);
+                } else ImGui::PushStyleColor(ImGuiCol_Button, st.Colors[ImGuiCol_ButtonActive]);
+                if (hsk::Button(b, FM_HELP[i], bw) && !on) { g_fpMode = i; s.toggled = i == FM_IMM; }
+                ImGui::PopStyleColor(on ? 1 : 2);
+            }
+            if (ResetBtn(g_fpMode == defM, "%s", FM_LABEL[defM])) { g_fpMode = defM; s.toggled = true; }
+        }
         g_colDis[0] = g_colDis[1] = !(g_fpMode == FM_ORIGINAL || g_fpMode == FM_IMM);
         SetRows(MT_START, MS_VIEW);  // Aiming goes to first person
         EndCols();
     }
-    ImGui::Spacing();
+    hsk::Section("Look");
     if (BeginViewCols("smain")) {
         SetRows(MT_START, MS_MAIN);  // field of view, look speed, head bob, camera shake, horizon
         EndCols();
     }
-    ImGui::Spacing();
+    hsk::Section("Crosshair");
     if (BeginCols("sdot")) {
         const char* hX = "Off: only the game's own crosshair while you aim.\nAlways: also a dot in the middle of the screen in first person.";
         static const char* const CX_LABEL[2] = {"Off", "Always"};
         VLabel("Centre dot", hX);
-        ImGui::TableSetColumnIndex(1);
-        ImGui::SetNextItemWidth(-ResetSpace());
-        ImGui::Combo("##cx", &g_view.cross, CX_LABEL, 2); Help(hX); ResetCombo(&g_view.cross, VIEW_DEF.cross, CX_LABEL);
+        ValCell();
+        hsk::Choice("##cx", &g_view.cross, CX_LABEL, 2, hX, &VIEW_DEF.cross);
         ColCell(1);
         int sz = SetOf(&g_view.crossSize);
-        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("size"); ImGui::SameLine();
-        if (sz >= 0) SlotCtl(SET[sz], "sz", ImGui::GetContentRegionAvail().x, g_view.cross == 0, false);  // 1.12.160: a slot row
-        // R6 (1.12.118): Menu size, in steps of 5 %. Set when the slider is let go: a menu that resizes while it is
-        // held moves the slider away from the pointer. The overlay applies it before its next frame (FpMenuScale)
-        if (!HOST_SHARED) {   // (the shared menu has its own Menu size; only the offline window would show this row)
-        const char* hS = "The size of this menu's text and rows. Set when you let the slider go.";
-        VLabel("Menu size", hS);
-        ImGui::TableSetColumnIndex(1);
-        ImGui::SetNextItemWidth(-ResetSpace());
-        static int edit; static bool editing;
-        int v = (editing ? edit : g_menuSize) / MENU_SIZE_STEP;
-        char shown[16]; snprintf(shown, sizeof shown, "%d %%%%", editing ? edit : g_menuSize);  // (a file's value may lie between steps)
-        if (ImGui::SliderInt("##msz", &v, MENU_SIZE_MIN / MENU_SIZE_STEP, MENU_SIZE_MAX / MENU_SIZE_STEP, shown, ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoInput)) { edit = v * MENU_SIZE_STEP; editing = true; }
-        if (editing && !ImGui::IsItemActive()) { g_menuSize = edit; editing = false; }
-        Help(hS);
-        if (ResetBtn(g_menuSize == MENU_SIZE_DEF, "%d %%", MENU_SIZE_DEF)) { g_menuSize = MENU_SIZE_DEF; editing = false; }
-        }
+        hsk::Label("size"); ImGui::SameLine();
+        if (sz >= 0) SlotCtl(SET[sz], "sz", hsk::Room(), g_view.cross == 0, false);  // 1.12.160: a slot row
+        // (R6, 1.12.118: a Menu size row was here for the menu's own window; HSML 2.1: HSML's menu has the Menu size, and
+        // the row only showed in that window, which is gone: menu_size stays in the settings file)
         EndCols();
     }
 }
@@ -829,10 +849,10 @@ void DotColourRow() {
     const char* h = "Colour and opacity of the centre dot (Start tab, Centre dot: Always). Click the square to pick one.";
     bool noDot = g_view.cross == 0;
     VLabel("Dot colour", h);
-    ImGui::TableSetColumnIndex(1);
+    ValCell();
     if (noDot) ImGui::BeginDisabled();
-    ImGui::SetNextItemWidth(-ResetSpace());
-    ImGui::ColorEdit4("##xc", g_view.crossCol, ImGuiColorEditFlags_AlphaBar); Help(h);
+    hsk::ControlW(0.f, true);
+    ImGui::ColorEdit4("##xc", g_view.crossCol, ImGuiColorEditFlags_AlphaBar); Pr(__LINE__); hsk::Tip(h);
     bool same = true;
     for (int i = 0; i < 4; i++) same = same && IsDef(g_view.crossCol[i], VIEW_DEF.crossCol[i]);
     if (ResetBtn(same, "white, %.0f %% opaque", VIEW_DEF.crossCol[3] * 100)) for (int i = 0; i < 4; i++) g_view.crossCol[i] = VIEW_DEF.crossCol[i];
@@ -852,16 +872,31 @@ void TabCamera() {
     }
     // 1.12.80 (menu v2): out of Debug; menu v2 step 6: on / off is View = Third person. 1.12.97 / 1.12.102: with the
     // Debug choice "Third person camera: the game's" its own values show instead (MS_GCAM)
-    ImGui::SeparatorText("Third person camera");
+    hsk::Section("Third person camera");
     {
         // 1.12.160 (15b): per Link by the header like every row (its "Apply to both Links" tick and Young | Adult columns gone)
         bool tp = g_fpMode == FM_IMM && g_mv == 1, gcam = g_tune.tpGame != 0;  // 1.12.148: + Third person chosen above
-        if (g_fpMode != FM_IMM) ImGui::TextDisabled("Used with View: Immersive Camera.");
-        else if (!g_mv) ImGui::TextDisabled("Third Person only: choose Third Person at the top.");
+        if (g_fpMode != FM_IMM) hsk::Tip("Used with View: Immersive Camera.");   // (user 2026-11-26: the head's tooltip, no text line)
+        else if (!g_mv) hsk::Tip("Third Person only: choose Third Person at the top.");
         if (!tp) ImGui::BeginDisabled();
-        if (gcam) ImGui::TextDisabled("Debug: Third person camera = the game's.");
+        if (gcam) hsk::Hint("Debug: Third person camera = the game's.");
         if (BeginCols("tpc")) {
-            SetRows(MT_CAMERA, gcam ? MS_GCAM : MS_TP);
+            if (gcam) SetRows(MT_CAMERA, MS_GCAM);
+            else {
+                // (user 2026-11-25) "On ground" and, below it in the same columns, "On horse": its tick and its own values
+                // (greyed while the tick is off: on the horse the camera is then the same as on the ground)
+                SubHead(s.riding ? "On ground" : "On ground (now)");
+                SetRows(MT_CAMERA, MS_TP);
+                SubHead(s.riding ? "On horse (now)" : "On horse");
+                int hi = SetOf(&g_tune.tpHorse);
+                bool was = hi >= 0 && SlotVal(hi, MSel()) != 0;
+                SetRows(MT_CAMERA, MS_TPH, 0, 0);   // Own values on horseback
+                bool own = hi >= 0 && SlotVal(hi, MSel()) != 0;
+                if (own && !was) HorseFromGround(EditMask(true));
+                g_colDis[0] = g_colDis[1] = !own;
+                SetRows(MT_CAMERA, MS_TPH, 1);
+                g_colDis[0] = g_colDis[1] = false;
+            }
             EndCols();
         }
         if (!tp) ImGui::EndDisabled();
@@ -884,8 +919,8 @@ void TabCamera() {
     // 1.10.66: what ends first person in Original style
     // 1.12.80 (menu v2): one tick per action type; Z-target / Talk also stand for EXIT_ZT / EXIT_TALK (were two extra ticks)
     // R4 (menu v3): the only home of these ticks (the action groups' own "In Original style" option is gone)
-    ImGui::SeparatorText("Original Style");
-    if (g_fpMode != FM_ORIGINAL) ImGui::TextDisabled("Used with View: Original Style.");
+    hsk::Section("Original Style");
+    if (g_fpMode != FM_ORIGINAL) hsk::Tip("Used with View: Original Style.");
     if (g_fpMode != FM_ORIGINAL) ImGui::BeginDisabled();
     // Phase B: one tick per action type (added ones too); basic movement / aiming never end it (by what he does, not the type)
     int tl[TY_MAX], tn = TypeList(tl);
@@ -893,10 +928,11 @@ void TabCamera() {
     for (int k = 0; k < tn; k++) if (tl[k] != HF_MOVE && tl[k] != HF_AIM) { nAll++; if (g_exit & TypeExitBits(tl[k])) nEx++; }
     char cnt[24]; snprintf(cnt, sizeof cnt, "%d of %d", nEx, nAll);
     bool exOpen = ImGui::TreeNode("exits", "These action groups end first person");
-    Help("Ticked action groups switch back to the game's view.");
-    ImGui::SameLine(); ImGui::TextDisabled("%s", cnt);  // (after the label: TreeRow's value column sits inside this label)
+    hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
+    hsk::Tip("Ticked action groups switch back to the game's view.");
+    hsk::SameLineIfFits(ImGui::CalcTextSize(cnt).x); ImGui::TextDisabled("%s", cnt);  // (after the label; HSML 2.1: below it when it doesn't fit)
     if (exOpen) {
-        if (ImGui::BeginTable("exitt", ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 40 ? 1 : 2, ImGuiTableFlags_SizingStretchSame)) {
+        if (ImGui::BeginTable("exitt", hsk::Narrow() ? 1 : 2, ImGuiTableFlags_SizingStretchSame, ImVec2(hsk::Room(), 0))) {   // (HSML 2.1: the kit's narrow rule; was 40 letters)
             for (int k = 0; k < tn; k++) {
                 int g = tl[k];
                 if (g == HF_MOVE || g == HF_AIM) continue;
@@ -905,14 +941,14 @@ void TabCamera() {
                 u64 bits = TypeExitBits(g);
                 bool on = (g_exit & bits) != 0;
                 if (ImGui::Checkbox(TypeLabel(g), &on)) g_exit = on ? g_exit | bits : g_exit & ~bits;
-                Help("Doing this ends first person.");
+                Pr(__LINE__);
+                hsk::Tip("Doing this ends first person.");
                 if (ResetBtn((g_exit & bits) == (EXIT_DEF & bits), "%s", (EXIT_DEF & bits) ? "on" : "off")) g_exit = (g_exit & ~bits) | (EXIT_DEF & bits);
                 ImGui::PopID();
             }
             ImGui::EndTable();
         }
-        if (ImGui::SmallButton("Defaults")) g_exit = EXIT_DEF;
-        Help("Back to the default ticks.");
+        if (hsk::Button("Defaults", "Back to the default ticks.")) g_exit = EXIT_DEF;
         ImGui::TreePop();
     }
     if (g_fpMode != FM_ORIGINAL) ImGui::EndDisabled();
@@ -948,7 +984,7 @@ void TabLink() {
 // mouse_aim_sens still loads and stays the fallback until the free look moved once) ----
 void TabCtrl() {
     LabBegin(MT_CTRL);
-    ImGui::SeparatorText("Buttons");
+    hsk::Section("Buttons");
     const char* const BL[B_N] = {"Camera mode", "This menu", "Walk", "Sprint", "Camera distance"};
     const char* const BH[B_N] = {"Goes into first person in any View; pressed again, back to the View's camera.", "Opens / closes this menu.", "Walks instead of running (Walk button speed below).",
                                  "Sprints. Tap / Double tap: on until he stops or does something else; Hold: while held.",
@@ -964,132 +1000,84 @@ void TabCtrl() {
     const char* hS = "Double tap: most time between the presses. Hold: how long to hold.";
     const char* hK = "A keyboard key that does the same. Press Set, then the key; Esc = none.";
     // 1.12.113 (user: more responsive): too narrow for the five columns, each binding is a block: its name, then
-    // Button / Trigger / Time / PC key one per line
-    bool bNarrow = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 48;
-    const char* const HDR[5] = {"", "Buttons", "Trigger", "Time", "PC key"};
-    const int bCols = HOST_PC ? 5 : 4;  // no PC key column without a keyboard
+    // Button / Trigger / Time / PC key one per line. HSML 2.1 (5c): the kit's binding table (hsk::BeginBinds): blocks
+    // when the page is narrow or its columns don't fit (this table's trigger names are long: "Double tap (speeds /
+    // off)"), Set / X / reset, "Cancel" while recording (after the text when it is longer than the slot), X and the reset
+    // greyed when there is nothing to clear / at the default
     const char* const HDRH[5] = {"", hB, hT, hS, hK};
-    auto cell = [&](int c) {
-        if (!bNarrow) { if (!c) ImGui::TableNextRow(); ImGui::TableNextColumn(); return; }
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        if (!c) return;
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled("  %s", HDR[c]); Help(HDRH[c]);
-        ImGui::TableSetColumnIndex(1);
-    };
-    if (ImGui::BeginTable("binds", bNarrow ? 2 : bCols, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg)) {
-    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
-    if (bNarrow) ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthStretch);
-    else {
-    ImGui::TableSetupColumn("Buttons", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("Trigger", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("Time", ImGuiTableColumnFlags_WidthStretch);
-    if (HOST_PC) ImGui::TableSetupColumn("PC key", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-    for (int c = 0; c < bCols; c++) { ImGui::TableNextColumn(); ImGui::TableHeader(HDR[c]); if (c) Help(HDRH[c]); }
-    }
-    // 1.12.113 (user: the buttons were not in line): every name gets the widest name's room (at least "ZL + R3")
-    float nameW = ImGui::CalcTextSize("ZL + R3").x, keyW = ImGui::CalcTextSize("None").x;
+    const char* const ALL_TRIG[9] = {TRIG_LABEL[0], TRIG_LABEL[1], TRIG_LABEL[2], WALK_TRIG[0], WALK_TRIG[1], WALK_TRIG[2], SPRINT_TRIG[0], SPRINT_TRIG[1], SPRINT_TRIG[2]};
+    // 1.12.113 (user: the buttons were not in line): every name gets the widest name's room (the kit: at least "ZL + R3")
+    float nameW = 0, keyW = 0, recW = 0;
     for (int i = 0; i < B_N; i++) {
         char t[48];
         BindName(g_bind[i].mask, t, sizeof t); nameW = fmaxf(nameW, ImGui::CalcTextSize(t).x);
         HostKeyName(g_bind[i].key, t, sizeof t); keyW = fmaxf(keyW, ImGui::CalcTextSize(t).x);
     }
-    auto nameCell = [](const char* s, float w) {
-        float x0 = ImGui::GetCursorPosX();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(s);
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(x0 + w + ImGui::GetStyle().ItemSpacing.x);
-    };
+    for (int k = 0; k <= 6; k++) { char t[48]; snprintf(t, sizeof t, "Press, let go (%d s)", k); recW = fmaxf(recW, ImGui::CalcTextSize(t).x); }
+    if (HOST_PC) keyW = fmaxf(keyW, ImGui::CalcTextSize("Press a key").x);   // (the key cell's slot holds its recording text)
+    hsk::Binds bt;
+    if (hsk::BeginBinds(bt, "binds", HOST_PC, nameW, keyW, HDRH, BL, B_N, recW, ALL_TRIG, 9)) {   // (no PC key column without a keyboard)
     for (int i = 0; i < B_N; i++) {
         Bind& b = g_bind[i];
-        char nm[48];
+        char nm[48], dn[48], rec[48];
         ImGui::PushID(i);
-        cell(0); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(BL[i]); Help(BH[i]);
-        cell(1);
-        if (g_capBind == i) {
+        hsk::BindCell(bt, 0); hsk::BindAction(BL[i], BH[i]);
+        hsk::BindCell(bt, 1);
+        {
             float left = 6.f - static_cast<float>(Ticks() - g_capTick) / static_cast<float>(TickFreq());
-            ImGui::Text("Press, let go (%.0f s)", left > 0 ? left : 0);
-            ImGui::SameLine(); if (ImGui::SmallButton("Cancel")) g_capBind = -1;
-        } else {
+            snprintf(rec, sizeof rec, "Press, let go (%.0f s)", static_cast<double>(left > 0 ? left : 0));
             BindName(b.mask, nm, sizeof nm);
-            nameCell(nm, nameW);
-            if (ImGui::SmallButton("Set##b")) { g_capMask = 0; g_capArmed = false; g_capTick = Ticks(); g_capBind = i; }
-            Help(hB);
-            // 1.12.91 (user): every binding can be cleared (X, greyed when empty); the menu keeps its button or its PC key
-            {
-                bool can = b.mask != 0;  // 1.12.167 (user): the menu's too (the shared Mod Menu opens without it)
-                ImGui::SameLine();
-                if (!can) ImGui::BeginDisabled();
-                if (ImGui::SmallButton("X##b")) { b.mask = 0; g_bindRun[i] = BindRun{}; if (i == B_WALK) WalkOff(); }
-                if (!can) ImGui::EndDisabled();
+            BindName(BIND_DEF[i].mask, dn, sizeof dn);
+            // 1.12.91 (user): every binding can be cleared (X, greyed when empty); 1.12.167 (user): the menu's too (the
+            // shared Mod Menu opens without it)
+            switch (hsk::BindSet(bt, 1, nm, g_capBind == i, rec, b.mask != 0, b.mask == BIND_DEF[i].mask, dn, hB)) {
+                case hsk::BIND_SET: g_capMask = 0; g_capArmed = false; g_capTick = Ticks(); g_capBind = i; break;
+                case hsk::BIND_CANCEL: g_capBind = -1; break;
+                case hsk::BIND_CLEAR: b.mask = 0; g_bindRun[i] = BindRun{}; if (i == B_WALK) WalkOff(); break;
+                case hsk::BIND_RESET: b.mask = BIND_DEF[i].mask; g_bindRun[i] = BindRun{}; if (i == B_WALK) WalkOff(); break;
             }
-            char dn[48]; BindName(BIND_DEF[i].mask, dn, sizeof dn);
-            if (ResetCore(b.mask == BIND_DEF[i].mask, false, "Back to default", dn)) { b.mask = BIND_DEF[i].mask; g_bindRun[i] = BindRun{}; if (i == B_WALK) WalkOff(); }
         }
         if (i == B_ZOOM) {  // no trigger (held + stick), Time = the push to first person, no PC key (the wheel)
-            cell(2); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled("Held + right stick"); Help(hZT);
-            cell(3); ImGui::SetNextItemWidth(-ResetSpace());
-            bool off = g_tune.zoomFp == 0;
-            if (off) ImGui::BeginDisabled();
-            ImGui::SliderFloat("##s", &b.time, 0.1f, 3.f, "%.1f s", ImGuiSliderFlags_AlwaysClamp);
-            Help(hZS);
-            if (off) ImGui::EndDisabled();
+            hsk::BindCell(bt, 2); hsk::Label("Held + right stick", hsk::HintCol()); hsk::Tip(hZT);
+            hsk::BindCell(bt, 3);
+            ImGui::BeginDisabled(g_tune.zoomFp == 0);   // (its reset stays live)
+            hsk::SliderF("##s", &b.time, 0.1f, 3.f, "%.1f s", hZS, nullptr, ImGuiSliderFlags_AlwaysClamp, hsk::Room() - hsk::ResetSpace());
+            ImGui::EndDisabled();
             ResetFloat(&b.time, BIND_DEF[i].time, "%.1f s");
-            if (HOST_PC) { cell(4); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled(g_tune.zoomWheel != 0 ? "Mouse wheel" : "None"); Help("The mouse wheel: Camera distance below."); }
+            if (HOST_PC) { hsk::BindCell(bt, 4); hsk::Label(g_tune.zoomWheel != 0 ? "Mouse wheel" : "None", hsk::HintCol()); hsk::Tip("The mouse wheel: Camera distance below."); }
             ImGui::PopID();
             continue;
         }
-        cell(2); ImGui::SetNextItemWidth(-ResetSpace());
+        hsk::BindCell(bt, 2);
         const char* const* trigL = i == B_WALK ? WALK_TRIG : i == B_SPRINT ? SPRINT_TRIG : TRIG_LABEL;
-        if (ImGui::Combo("##t", &b.trig, trigL, 3)) {
+        if (hsk::Choice("##t", &b.trig, trigL, 3, hT, &BIND_DEF[i].trig)) {   // (changed or reset: the same follows)
             g_bindRun[i] = BindRun{}; if (b.trig == TR_DOUBLE && b.time > 0.8f) b.time = 0.35f;
             if (i == B_WALK) WalkOff();
         }
-        Help(hT);
-        if (ResetBtn(b.trig == BIND_DEF[i].trig, "%s", trigL[BIND_DEF[i].trig])) {
-            b.trig = BIND_DEF[i].trig; g_bindRun[i] = BindRun{};
-            if (b.trig == TR_DOUBLE && b.time > 0.8f) b.time = 0.35f;
-            if (i == B_WALK) WalkOff();
-        }
-        cell(3); ImGui::SetNextItemWidth(-ResetSpace());
+        hsk::BindCell(bt, 3);
         bool noTime = b.trig == TR_TAP || ((i == B_WALK || i == B_SPRINT) && b.trig == TR_HOLD);
-        if (noTime) ImGui::BeginDisabled();
-        if (b.trig == TR_DOUBLE) ImGui::SliderFloat("##s", &b.time, 0.15f, 0.8f, "%.2f s", ImGuiSliderFlags_AlwaysClamp);
-        else ImGui::SliderFloat("##s", &b.time, 0.2f, 3.f, "%.1f s", ImGuiSliderFlags_AlwaysClamp);
-        Help(hS);
-        if (noTime) ImGui::EndDisabled();
+        ImGui::BeginDisabled(noTime);   // (its reset stays live)
+        float tw = hsk::Room() - hsk::ResetSpace();
+        if (b.trig == TR_DOUBLE) hsk::SliderF("##s", &b.time, 0.15f, 0.8f, "%.2f s", hS, nullptr, ImGuiSliderFlags_AlwaysClamp, tw);
+        else hsk::SliderF("##s", &b.time, 0.2f, 3.f, "%.1f s", hS, nullptr, ImGuiSliderFlags_AlwaysClamp, tw);
+        ImGui::EndDisabled();
         ResetFloat(&b.time, BIND_DEF[i].time, b.trig == TR_DOUBLE ? "%.2f s" : "%.1f s");
         if (!HOST_PC) { ImGui::PopID(); continue; }
-        cell(4);
-        if (HostCapturingKey() == i) {
-            ImGui::TextUnformatted("Press a key");
-            ImGui::SameLine(); if (ImGui::SmallButton("Cancel##k")) HostCaptureKey(-1);
-        } else {
-            HostKeyName(b.key, nm, sizeof nm);
-            nameCell(nm, keyW);
-            if (ImGui::SmallButton("Set##k")) HostCaptureKey(i);
-            {   // 1.12.91: clear the key (X, greyed when none)
-                bool can = b.key != 0;
-                ImGui::SameLine();
-                if (!can) ImGui::BeginDisabled();
-                if (ImGui::SmallButton("X##k")) b.key = 0;
-                if (!can) ImGui::EndDisabled();
-            }
-            Help(hK);
-            char dk[32]; HostKeyName(BIND_DEF[i].key, dk, sizeof dk);
-            if (ResetCore(b.key == BIND_DEF[i].key, false, "Back to default", dk)) b.key = BIND_DEF[i].key;
+        hsk::BindCell(bt, 4);
+        HostKeyName(b.key, nm, sizeof nm);
+        char dk[32]; HostKeyName(BIND_DEF[i].key, dk, sizeof dk);
+        switch (hsk::BindSet(bt, 4, nm, HostCapturingKey() == i, "Press a key", b.key != 0, b.key == BIND_DEF[i].key, dk, hK)) {   // 1.12.91: X clears the key
+            case hsk::BIND_SET: HostCaptureKey(i); break;
+            case hsk::BIND_CANCEL: HostCaptureKey(-1); break;
+            case hsk::BIND_CLEAR: b.key = 0; break;
+            case hsk::BIND_RESET: b.key = BIND_DEF[i].key; break;
         }
         ImGui::PopID();
     }
-    ImGui::EndTable();
+    hsk::EndBinds();
     }
     // 1.12.156 (user): nothing bound by default except the menu. 1.12.167 (user): the shipped defaults
-    ImGui::TextDisabled(HOST_PC ? "Defaults: camera mode R3 held, walk Shift, sprint L3 or Ctrl, camera distance R3; the menu none." : "Defaults: camera mode R3 held, sprint L3, camera distance R3; the menu none (walk: the stick).");
-    ImGui::TextDisabled(HOST_PC ? "Camera distance: its buttons held + right stick up / down, or the mouse wheel." : "Camera distance: its buttons held + right stick up / down.");
-    if (!g_sprintOk) ImGui::TextDisabled("Sprint: not found in this game build, the binding does nothing.");
+    if (!g_sprintOk) hsk::Hint("Sprint: not found in this game build, the binding does nothing.");
     if (BeginCols("cbtn")) {
         SetRows(MT_CTRL, MS_BTN);  // walk button speed
         WalkRows();                // 1.12.141 / 1.12.156: the three walk speeds
@@ -1107,7 +1095,7 @@ void TabCtrl() {
     // 1.12.65 (14e): the mouse while aiming (gain / damping / dead zone / flip / steer: Debug); its on / off per view
     // = the feature. 1.12.73 (user): Aim catch-up speed = the loop gain K (6.0 = 100 %)
     // 1.12.160 (15b): no header on Controls: Mouse aim's two ticks under the heads First person | Third person
-    if (HOST_PC && (ImGui::SeparatorText("Mouse"), BeginCols("Mouse", "First person", "Third person"))) {
+    if (HOST_PC && (hsk::Section("Mouse"), BeginCols("Mouse", "First person", "Third person"))) {
         FeatRow(FT_AIM, "Mouse aim", "Aiming: the mouse turns the aim like the free look.");
         SetRows(MT_CTRL, MS_MOUSE);
         EndCols();
@@ -1274,7 +1262,7 @@ void CamCtl(CamEd& c, int f) {
     Prof tmp = CamOwn(c, f) ? *c.p : c.eff;  // 1.12.113: a group's line it keeps at its default shows All actions' value
     if (ProfWidget(tmp, f, PFIELDS[f].help)) { ApplyMask(*c.p, tmp, 1u << f); if (c.m) *c.m |= 1u << f; }
     char t[48]; PfText(PFIELDS[f], c.m ? g_camInh : c.def, t, sizeof t);
-    if (ResetCore(!CamOwn(c, f), true, c.m ? g_backTxt : "Back to default", t)) CamReset(c, f);
+    if (hsk::Reset(!CamOwn(c, f), t, c.m ? g_backTxt : nullptr)) CamReset(c, f);
 }
 // re-center lines (every entry has a mask; base: what it inherits)
 // 1.12.76 (step 2): a group has default lines (Z-target / talk / aiming / damage: GroupRcDefault): changed (*) = differs
@@ -1312,14 +1300,15 @@ void RcCtl(RcEd& r, int i) {
         float d = v * ef.scale;
         if (ImGui::SliderFloat("##v", &d, ef.lo * ef.scale, ef.hi * ef.scale, ef.fmt, ImGuiSliderFlags_AlwaysClamp)) { v = d / ef.scale; ch = true; }
     }
-    Help(ef.help);
+    if (ef.kind != 1) Pr(__LINE__);   // (a tick: the kit's, probed)
+    hsk::Tip(ef.help);
     if (ch) { RcF(*r.rc)[i] = v; *r.m |= static_cast<u8>(1u << i); }
     float dv = RcF(r.grp ? r.def : g_rcInh)[i];
     char t[48];
     if (ef.kind == 1) snprintf(t, sizeof t, "%s", dv != 0 ? "on" : "off");
     else if (ef.kind == 2) snprintf(t, sizeof t, "%s", dv != 0 ? "After it ends" : "While it plays");
     else snprintf(t, sizeof t, ef.fmt, static_cast<double>(dv * ef.scale));
-    if (ResetCore(!RcOwn(r, i), true, r.grp ? "Back to default" : g_backTxt, t)) RcReset(r, i);
+    if (hsk::Reset(!RcOwn(r, i), t, r.grp ? nullptr : g_backTxt)) RcReset(r, i);
 }
 bool OpOwn(const CamEd& c, const RcEd& r, int o) {
     if (o == OP_RC) { for (int i = 0; i < RE_N; i++) if (RcOwn(r, i)) return true; return false; }  // 1.12.76 (step 2)
@@ -1345,7 +1334,7 @@ struct EntW { float x, l, v; int pairs, n; };
 EntW EntWidths(int n) {
     static float l1;  // widest label / font size, measured once
     const ImGuiStyle& st = ImGui::GetStyle();
-    float fs = ImGui::GetFontSize();
+    float fs = hsk::Em();
     if (!l1) {
         float star = ImGui::CalcTextSize(" *").x, m = 0;
         auto see = [&](const char* s) { float w = ImGui::CalcTextSize(s).x + star; if (w > m) m = w; };
@@ -1358,8 +1347,8 @@ EntW EntWidths(int n) {
     w.n = n;
     w.x = ImGui::CalcTextSize("x").x + st.FramePadding.x * 2;
     w.l = l1 * fs;
-    w.v = fs * 12 + ResetSpace();  // control + its reset button
-    float avail = ImGui::GetContentRegionAvail().x, pad = st.CellPadding.x * 2;
+    w.v = fs * 12 + hsk::ResetSpace();  // control + its reset button
+    float avail = hsk::Room(), pad = st.CellPadding.x * 2;
     float pair = w.x + w.l + w.v * static_cast<float>(n) + pad * static_cast<float>(2 + n);
     w.pairs = n == 1 && avail >= pair * 2 ? 2 : 1;
     if (avail < pair) {  // narrow: the value columns give way (not below 6 letters)
@@ -1429,7 +1418,7 @@ void EntLabel(const char* lab, const char* help) {
     ImGui::AlignTextToFramePadding();
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetTreeNodeToLabelSpacing());
     ImGui::TextUnformatted(lab);
-    Help(help);
+    hsk::Tip(help);
 }
 // one sub-option row: x column | label (* changed) | a control per Link (use: the Camera mode of that Link uses it)
 void CamRow(EntCols& ec, int f, const bool* use) {
@@ -1443,7 +1432,7 @@ void CamRow(EntCols& ec, int f, const bool* use) {
         ImGui::TableNextColumn();
         ImGui::PushID(k);
         if (!use[k]) ImGui::BeginDisabled();
-        ImGui::SetNextItemWidth(-ResetSpace());
+        ImGui::SetNextItemWidth(-hsk::ResetSpace());
         ColInh(ec, k); CamCtl(ec.c[k], f);
         if (!use[k]) ImGui::EndDisabled();
         ImGui::PopID();
@@ -1461,7 +1450,7 @@ void RcRow(EntCols& ec, int i, const bool* use) {
         ImGui::TableNextColumn();
         ImGui::PushID(k);
         if (!use[k]) ImGui::BeginDisabled();
-        ImGui::SetNextItemWidth(-ResetSpace());
+        ImGui::SetNextItemWidth(-hsk::ResetSpace());
         ColInh(ec, k); RcCtl(ec.r[k], i);
         if (!use[k]) ImGui::EndDisabled();
         ImGui::PopID();
@@ -1472,7 +1461,7 @@ void RcRow(EntCols& ec, int i, const bool* use) {
 // 1.12.154 (user): each option of an entry in its own box (a bit lighter than the entry's, the full width), so the
 // options and their dropdowns stand apart; the options without one (Body, Game's camera, Steering) too
 void OptBoxBegin() {
-    float fs = ImGui::GetFontSize();
+    float fs = hsk::Em();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(1, 1, 1, 0.05f));
     ImVec4 bd = ImGui::GetStyleColorVec4(ImGuiCol_Border); bd.w *= 0.6f;
     ImGui::PushStyleColor(ImGuiCol_Border, bd);
@@ -1502,18 +1491,20 @@ void EditOption(EntRef e, EntCols& ec, int o, bool justAdded, const EntW& w) {
         ImGui::TableNextColumn();
         if (ec.c[0].m || any) {
             if (ImGui::SmallButton("x")) for (int k = 0; k < ec.n; k++) { OpReset(ec.c[k], ec.r[k], o); OpClose(e, ec.age[k], o); }
-            Help(ec.c[0].m ? "Removes this option; its settings follow the action group again."
+            Pr(__LINE__);
+            hsk::Tip(ec.c[0].m ? "Removes this option; its settings follow the action group again."
                            : "Sets all its settings back to the defaults.");
         }
         ImGui::TableNextColumn();
         if (justAdded) ImGui::SetNextItemOpen(true);
         open = ImGui::TreeNodeEx("op", ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth |  /* 1.12.78 (user) */ (leaf ? ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_Bullet : 0), "%s", lab);
+        hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
         if (leaf) open = false;
-        Help(OP_HELP[o]);
+        hsk::Tip(OP_HELP[o]);
         for (int k = 0; k < ec.n; k++) {
             ImGui::TableNextColumn();
             if (mf < 0 && o != OP_RC) continue;
-            ImGui::SetNextItemWidth(-ResetSpace());
+            ImGui::SetNextItemWidth(-hsk::ResetSpace());
             ImGui::PushID(k);
             ColInh(ec, k);
             if (o == OP_RC) RcCtl(ec.r[k], 0);
@@ -1560,22 +1551,24 @@ void MoveRow(EntRef e) {
     const char* h = "The action group whose settings it uses, for both Links.";
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Group");
-    Help(h);
+    hsk::Tip(h);
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
+    ImGui::SetNextItemWidth(hsk::Em() * 12);
     if (ImGui::Combo("##mvto", &at, items, tn)) EntMove(e, tl[at]);
-    Help(h);
+    Pr(__LINE__);
+    hsk::Tip(h);
     if (EntMoved(e)) {
         ImGui::SameLine();
         if (ImGui::SmallButton("Back to default")) EntMove(e, -1);
-        Help("Back to its own action group.");
+        Pr(__LINE__);
+        hsk::Tip("Back to its own action group.");
     }
 }
 // the options of an entry for the Link(s) in ec: a group has every option, an action / animation the ones it has + option
 void EntOptions(EntRef e, EntCols& ec, bool extras = true) {
     EntW w = EntWidths(ec.n);
     g_backTxt = e.k == EK_ALL ? "Back to default" : "Back to the action group's value";
-    if (ec.n == 2 && w.v < ImGui::GetFontSize() * 10) {  // 1.12.113: too narrow for two columns: Young, then Adult below
+    if (ec.n == 2 && w.v < hsk::Em() * 10) {  // 1.12.113: too narrow for two columns: Young, then Adult below
         for (int k = 0; k < 2; k++) {
             EntCols one = ec;
             one.n = 1; one.age[0] = ec.age[k]; one.c[0] = ec.c[k]; one.r[0] = ec.r[k]; one.inh[0] = ec.inh[k]; one.rinh[0] = ec.rinh[k];
@@ -1617,12 +1610,13 @@ void EntOptions(EntRef e, EntCols& ec, bool extras = true) {
             items[n] = "+ option"; idx[n++] = -1;
             for (int o = 0; o < OP_N; o++) if (OpShown(e, o) && !has(o)) { items[n] = OP_LABEL[o]; idx[n++] = o; }
             int pick = 0;
-            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+            ImGui::SetNextItemWidth(hsk::Em() * 14);
             if (ImGui::Combo("##addop", &pick, items, n) && pick > 0) {
                 for (int k = 0; k < ec.n && g_opOpenN < 64; k++) g_opOpen[g_opOpenN++] = OpOpen{e, static_cast<s8>(ec.age[k]), static_cast<s8>(idx[pick])};
                 addE = e; addO = idx[pick];
             }
-            Help("Adds an option to its own settings. Only what you change (*) counts.");
+            Pr(__LINE__);
+            hsk::Tip("Adds an option to its own settings. Only what you change (*) counts.");
         }
     } else if (e.i == HF_ZT && extras) {
         // 1.12.80 (menu v2): the Z-target pitch offset (was Movement) in the Z-target action group: one global value
@@ -1635,8 +1629,8 @@ void EntOptions(EntRef e, EntCols& ec, bool extras = true) {
             ImGui::TableNextColumn();
             EntLabel(own ? "Look higher / lower *" : "Look higher / lower", h);
             ImGui::TableNextColumn();
-            ImGui::SetNextItemWidth(-ResetSpace());
-            ImGui::SliderFloat("##zpo", &g_tune.focusPitch, -30, 30, "%.0f deg", ImGuiSliderFlags_AlwaysClamp); Help(h); ResetFloat(&g_tune.focusPitch, def, "%.0f deg");
+            ImGui::SetNextItemWidth(-hsk::ResetSpace());
+            ImGui::SliderFloat("##zpo", &g_tune.focusPitch, -30, 30, "%.0f deg", ImGuiSliderFlags_AlwaysClamp); Pr(__LINE__); hsk::Tip(h); ResetFloat(&g_tune.focusPitch, def, "%.0f deg");
             ImGui::EndTable();
         }
     }
@@ -1694,7 +1688,7 @@ void SmallDim(const char* t) {
     if (!t || !t[0]) return;
     ImGui::SameLine();
     ImFont* f = ImGui::GetFont();
-    float sz = ImGui::GetFontSize() * 0.85f, h = ImGui::GetFrameHeight();
+    float sz = hsk::Em() * 0.85f, h = ImGui::GetFrameHeight();
     ImVec2 ts = f->CalcTextSizeA(sz, FLT_MAX, 0, t), p = ImGui::GetCursorScreenPos();
     ImGui::GetWindowDrawList()->AddText(f, sz, ImVec2(p.x, p.y + (h - ts.y) * 0.5f), ImGui::GetColorU32(ImGuiCol_TextDisabled), t);
     ImGui::Dummy(ImVec2(ts.x, h));
@@ -1704,9 +1698,9 @@ void SmallDim(const char* t) {
 void DimIn(const char* lab, const char* t, bool right = false, float endX = 0) {
     if (!t || !t[0]) return;
     ImFont* f = ImGui::GetFont();
-    float sz = ImGui::GetFontSize() * 0.85f;
+    float sz = hsk::Em() * 0.85f;
     ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax(), ts = f->CalcTextSizeA(sz, FLT_MAX, 0, t);
-    float x = right ? (endX > 0 ? endX : b.x - ImGui::GetStyle().FramePadding.x) - ts.x : a.x + ImGui::GetTreeNodeToLabelSpacing() + ImGui::CalcTextSize(lab).x + ImGui::GetFontSize() * 0.6f;
+    float x = right ? (endX > 0 ? endX : b.x - ImGui::GetStyle().FramePadding.x) - ts.x : a.x + ImGui::GetTreeNodeToLabelSpacing() + ImGui::CalcTextSize(lab).x + hsk::Em() * 0.6f;
     ImGui::GetWindowDrawList()->AddText(f, sz, ImVec2(x, (a.y + b.y - ts.y) * 0.5f), ImGui::GetColorU32(ImGuiCol_TextDisabled), t);
 }
 bool ListedIn(EntRef e) {  // listed for a Link it belongs to
@@ -1818,7 +1812,7 @@ void EditEntry(EntRef e, int nr) {
     if (EntEq(g_openNext, e)) { isOpen = true; g_openNext = NO_ENT; stg->SetBool(key, true); }
     {
         // R5 (menu v3): closed and open the same fill; open only gets the stronger border
-        float fs = ImGui::GetFontSize();
+        float fs = hsk::Em();
         ImVec4 bg = ImGui::GetStyleColorVec4(ImGuiCol_Header); bg.w *= 0.22f;  // 1.12.113 (user): more contrast
         ImVec4 bd = ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive); bd.w *= isOpen ? 1.f : 0.5f;
         ImGui::PushStyleColor(ImGuiCol_ChildBg, bg);
@@ -1834,23 +1828,24 @@ void EditEntry(EntRef e, int nr) {
     if (otherLink) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     // 1.12.163: AllowOverlap: its Remove sits on the line (as a group's tools)
     bool nowOpen = ImGui::TreeNodeEx("ent", ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_AllowOverlap, "%s", lab);  // 1.12.78 (user): the whole line opens
+    hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
     if (otherLink) ImGui::PopStyleColor();
     DimIn(lab, dm);
     const ImGuiStyle& esy = ImGui::GetStyle();
-    ImVec2 la = ImGui::GetItemRectMin(), lb = ImGui::GetItemRectMax();
-    float rmX = lb.x - esy.FramePadding.x - (ImGui::CalcTextSize("Remove").x + esy.FramePadding.x * 2);
+    float rmX = ImGui::GetItemRectMax().x - esy.FramePadding.x - hsk::ToolW("Remove");   // (where Remove starts)
     if (EntViewDiff(e)) DimIn(lab, VIEW_DIFF, true, rmX - esy.ItemSpacing.x);  // 1.12.153
     // 1.12.75 (user): a cutscene action / animation is one entry by name, whatever cutscene file plays it
     if (EntKind(e) == HF_CUT && e.k == EK_STATE)
-        Help(now ? "Plays now and uses this. Counts for every cutscene with this action." : "Open to change it. Counts for every cutscene with this action.");
+        hsk::Tip(now ? "Plays now and uses this. Counts for every cutscene with this action." : "Open to change it. Counts for every cutscene with this action.");
     else if (EntKind(e) == HF_CUT && e.k == EK_CLIP)
-        Help(now ? "Plays now and uses this. Counts for every cutscene with this animation." : "Open to change it. Counts for every cutscene with this animation.");
-    else Help(now ? "Plays now and uses its own settings." : "Open to change it.");
+        hsk::Tip(now ? "Plays now and uses this. Counts for every cutscene with this animation." : "Open to change it. Counts for every cutscene with this animation.");
+    else hsk::Tip(now ? "Plays now and uses its own settings." : "Open to change it.");
     // 1.12.163 (user): Remove on the entry's line, right-aligned like a group's tools (was the first line inside), asking first
-    ImGui::SameLine();
-    ImGui::SetCursorScreenPos(ImVec2(rmX, la.y + (lb.y - la.y - ImGui::GetFontSize()) * 0.5f));
-    if (ImGui::SmallButton("Remove###rmb")) ImGui::OpenPopup("rm");
-    Help("Removes its own settings, both Links and both camera modes: it uses its action group's again.");
+    // (HSML 2.1, 5c: the kit's tools on a line; where it would cover the name, a narrow page, under the line at its
+    // right end)
+    hsk::LineTools lt;
+    hsk::BeginLineTools(lt, lab, hsk::ToolW("Remove"));
+    if (hsk::LineTool(lt, "Remove###rmb", "Removes its own settings, both Links and both camera modes: it uses its action group's again.")) ImGui::OpenPopup("rm");
     if (ConfirmAsk("rm", "Remove its own settings (both Links, both camera modes)? It uses its action group's again.")) EntRemove(e);
     if (nowOpen != isOpen) stg->SetBool(key, nowOpen);
     if (isOpen && nowOpen) {
@@ -1873,7 +1868,8 @@ void DimRow(EntRef e) {
     SmallDim(dm);
     ImGui::SameLine();
     if (ImGui::SmallButton("add")) EntEdit(e);
-    Help("Gives it its own settings: the list shows only it, opened (\"All groups\" brings the list back).");
+    Pr(__LINE__);
+    hsk::Tip("Gives it its own settings: the list shows only it, opened (\"All groups\" brings the list back).");
     ImGui::PopID();
 }
 // the add row's list: "add" for one without own settings (= Edit; closes the list)
@@ -1883,7 +1879,7 @@ void AddBtn(EntRef e, const char* id) {
     if (ListedIn(e)) { ImGui::TextDisabled("(own settings)"); return; }
     ImGui::PushID(id);
     if (ImGui::SmallButton("add")) { EntEdit(e); ImGui::CloseCurrentPopup(); }
-    Help(EntKind(e) == HF_CUT ? "Gives it its own settings, for the Link it belongs to. Counts for every cutscene with it."
+    hsk::Tip(EntKind(e) == HF_CUT ? "Gives it its own settings, for the Link it belongs to. Counts for every cutscene with it."
                               : "Gives it its own settings.");
     ImGui::PopID();
 }
@@ -1909,7 +1905,7 @@ void BrowseCutFiles() {
     for (int f = 0; f < nf; f++) {
         ImGui::PushID(f);
         bool open = ImGui::TreeNode("f", "%s (%d)", CUTSCENES[fAt[f]].file, fSt[f]);
-        Help("A cutscene file and Link's actions in it.");
+        hsk::Tip("A cutscene file and Link's actions in it.");
         if (open) {
             for (int i = fAt[f]; i < fAt[f + 1]; i++) {
                 if (CUTSCENES[i].clip) continue;
@@ -2047,25 +2043,24 @@ void SortingReset() {
 // 1.12.154 (user): Rename, Remove and back to default (an undo arrow) at the right end of a group's line, each asking in
 // a popup (Rename: the new name; Remove: where its actions go; back to default: Yes / Cancel). Other / Cutscenes stay
 bool GroupCanRemove(int t) { return t != HF_OTHER && t != HF_CUT; }
-float GroupLineX(int t) {  // where the tools start (screen x), at the right end of the line just drawn
-    const ImGuiStyle& sy = ImGui::GetStyle();
-    float w = ImGui::CalcTextSize("Rename").x + sy.FramePadding.x * 2 + sy.ItemSpacing.x + ImGui::GetFontSize();
-    if (GroupCanRemove(t)) w += ImGui::CalcTextSize("Remove").x + sy.FramePadding.x * 2 + sy.ItemSpacing.x;
-    return ImGui::GetItemRectMax().x - sy.FramePadding.x - w;
+float GroupToolsW(int t) {  // the tools' width (Rename, Remove, back to default)
+    float w = hsk::ToolW("Rename") + hsk::ToolGap() + hsk::ToolResetW();
+    if (GroupCanRemove(t)) w += hsk::ToolW("Remove") + hsk::ToolGap();
+    return w;
 }
-void GroupLineTools(int t, EntRef ge, bool own, float x) {
+float GroupLineX(int t) { return ImGui::GetItemRectMax().x - ImGui::GetStyle().FramePadding.x - GroupToolsW(t); }  // where they start
+// lab: the line's name. HSML 2.1 (5c): the kit's tools on a line (hsk::BeginLineTools: at its right end, on the line;
+// where they would cover its name, a narrow page, under the line at the row's right end)
+void GroupLineTools(int t, EntRef ge, bool own, const char* lab) {
     static int remAt = 0;
     static char nm[32];
-    float fs = ImGui::GetFontSize();
-    ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    float fs = hsk::Em();
     ImGui::PushID("tools");
-    ImGui::SameLine();
-    ImGui::SetCursorScreenPos(ImVec2(x, a.y + (b.y - a.y - fs) * 0.5f));
-    if (ImGui::SmallButton("Rename")) { StrCopy(nm, TypeLabel(t), sizeof nm); ImGui::OpenPopup("ren"); }
-    Help("Gives this action group another name.");
+    hsk::LineTools lt;
+    hsk::BeginLineTools(lt, lab, GroupToolsW(t));
+    if (hsk::LineTool(lt, "Rename", "Gives this action group another name.")) { StrCopy(nm, TypeLabel(t), sizeof nm); ImGui::OpenPopup("ren"); }
     if (GroupCanRemove(t)) {
-        ImGui::SameLine();
-        if (ImGui::SmallButton("Remove")) {
+        if (hsk::LineTool(lt, "Remove", "Removes this action group; you choose where its actions go.")) {
             remAt = 0;
             if (t < HF_COUNT) {  // Other's place in the list
                 int tl[TY_MAX], tn = TypeList(tl);
@@ -2073,17 +2068,9 @@ void GroupLineTools(int t, EntRef ge, bool own, float x) {
             }
             ImGui::OpenPopup("rem");
         }
-        Help("Removes this action group; you choose where its actions go.");
     }
-    ImGui::SameLine();
-    ImGui::BeginDisabled(!own);
-    if (ImGui::Button("##grst", ImVec2(fs, fs))) ImGui::OpenPopup("grst");
-    UndoArrow();
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_ForTooltip)) {
-        const char* h = own ? "This group's options back to the defaults, both Links and both camera modes." : "This group uses the defaults.";
-        g_help = h; ImGui::SetTooltip("%s", h);
-    }
+    if (hsk::LineToolReset(lt, !own, own ? "This group's options back to the defaults, both Links and both camera modes." : "This group uses the defaults."))
+        ImGui::OpenPopup("grst");
     if (ConfirmAsk("grst", "This group's options back to the defaults (both Links, both camera modes)?")) {  // 1.12.163: all 4 slots
         int mv = g_mv;
         for (int v = 0; v < 2; v++) { g_mv = v; for (int k = 0; k < 2; k++) EntClear(ge, k); }
@@ -2109,7 +2096,7 @@ void GroupLineTools(int t, EntRef ge, bool own, float x) {
         ImGui::TextUnformatted("Remove this action group and its own settings?");
         ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Its actions go to");
         ImGui::SameLine(); ImGui::SetNextItemWidth(fs * 12); ImGui::Combo("##remto", &remAt, items, n);
-        Help("Where its actions and animations go.");
+        hsk::Tip("Where its actions and animations go.");
         if (ImGui::Button("Remove")) { TypeRemove(t, to[remAt]); ImGui::CloseCurrentPopup(); }
         ImGui::SameLine();
         if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
@@ -2117,20 +2104,22 @@ void GroupLineTools(int t, EntRef ge, bool own, float x) {
     }
     ImGui::PopID();
 }
-// the end of the type list: Add action type (name field), Reset sorting (asks)
+// the end of the type list: Add action type (name field), Reset sorting (asks: hsk::Confirm)
+int g_askSort;   // Reset sorting's question shows
+int g_askTab, g_askAll, g_askFor = -1;   // the footer's Reset <tab> (for tab g_askFor) / Reset all question shows (FpMenuPage)
 void TypesFoot() {
     static char nn[32];
     static bool fail;
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
+    ImGui::SetNextItemWidth(hsk::Em() * 12);
     bool go = TextField("##tyadd", "name", nn, sizeof nn, true);
-    Help("The new action group's name.");
+    hsk::Tip("The new action group's name.");
     ImGui::SameLine();
     go |= ImGui::SmallButton("Add action group");
-    Help("Adds an action group; move actions into it with Group.");
+    Pr(__LINE__);
+    hsk::Tip("Adds an action group; move actions into it with Group.");
     if (go) { fail = TypeAddName(nn) < 0; if (!fail) nn[0] = 0; }
-    if (fail) { ImGui::SameLine(); ImGui::TextDisabled("Not added: no name, or 24 added already."); }
-    if (ConfirmButton("Reset sorting", "tysort")) SortingReset();
-    HelpC("Every action back to its own action group; added ones go.");
+    if (fail) { hsk::SameLineIfFits(ImGui::CalcTextSize("Not added: no name, or 24 added already.").x); hsk::Label("Not added: no name, or 24 added already.", hsk::HintCol()); }
+    if (hsk::Confirm("Reset sorting", "Reset sorting?", &g_askSort, "Yes", "Every action back to its own action group; added ones go.")) SortingReset();
 }
 bool ItemHas(int i, int a) { return (ITEMS[i].ages >> a & 1) != 0; }
 bool ItemListed(int i, int sl) { return ItemHas(i, SlotAge(sl)) && (ITEMS[i].aim || g_itemOn[sl][i]); }  // 1.12.160: sl = slot
@@ -2149,7 +2138,7 @@ void BrowseRules(int t) {
     for (int r = 0; r < HF_RULES; r++) if (RuleListed(r) && RuleType(r) == t) nr++;
     if (!nr) return;
     bool open = ImGui::TreeNode("rules", "Actions starting with ... (%d)", nr);
-    Help("Actions by the start of their game name; moving one moves them all.");
+    hsk::Tip("Actions by the start of their game name; moving one moves them all.");
     if (!open) return;
     for (int r = 0; r < HF_RULES; r++) {
         if (!RuleListed(r) || RuleType(r) != t) continue;
@@ -2235,33 +2224,36 @@ void EditBtns(int st, int cl, int ty, const char* id, bool inTable = false) {
     if (!TypeLive(ty)) ty = -1;
     ImGui::PushID(id);
     if (!inTable) {
-        // 1.12.154 (user): "Quick edit:" at the line's right end; when it does not fit there, on the next line (left)
-        float x = ImGui::GetWindowContentRegionMax().x - EditBtnsW(true);
-        float end = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + ImGui::GetStyle().ItemSpacing.x;
-        if (end <= x) { ImGui::SameLine(); ImGui::SetCursorPosX(x); }
-        ImGui::TextDisabled("Quick edit:");
-        ImGui::SameLine();
+        // 1.12.154 (user): "Quick edit:" at the line's right end; when it does not fit there, on the next line (HSML
+        // 2.1: hsk::SameLineRight, at that line's right end too)
+        hsk::SameLineRight(EditBtnsW(true));
+        hsk::Label("Quick edit:", hsk::HintCol());
+        hsk::SameLineIfFits(hsk::ButtonW(EB_LAB[0]));
     }
     const char* h = "Shows only this in the list below, opened, with its own settings (made if it has none). \"All groups\" brings the list back.";
     ImGui::BeginDisabled(st < 0);
     if (ImGui::SmallButton(EB_LAB[0])) EntEdit(StateEnt(st));
+    Pr(__LINE__);
     ImGui::EndDisabled();
-    Help(h);
-    ImGui::SameLine();
+    hsk::Tip(h);
+    hsk::SameLineIfFits(hsk::ButtonW(EB_LAB[1]));   // (HSML 2.1: a button that doesn't fit goes to the next line)
     ImGui::BeginDisabled(cl < 0);
     if (ImGui::SmallButton(EB_LAB[1])) EntEdit(EntRef{EK_CLIP, static_cast<s16>(cl)});
+    Pr(__LINE__);
     ImGui::EndDisabled();
-    Help(h);
-    ImGui::SameLine();
+    hsk::Tip(h);
+    hsk::SameLineIfFits(hsk::ButtonW(EB_LAB[2]));
     ImGui::BeginDisabled(ty < 0);
     if (ImGui::SmallButton(EB_LAB[2])) EntEdit(EntRef{EK_GROUP, static_cast<s16>(ty)});
+    Pr(__LINE__);
     ImGui::EndDisabled();
-    Help("Shows only its action group in the list below, opened, with the group's settings. \"All groups\" brings the list back.");
+    hsk::Tip("Shows only its action group in the list below, opened, with the group's settings. \"All groups\" brings the list back.");
     ImGui::PopID();
 }
 // 1.12.116 (user): recording play / pause and clear; 1.12.154: in the Recent table's "Edit:" head, right-aligned (h: size)
 void RecButtons(float h) {
     bool hit = ImGui::Button("##rec", ImVec2(h, h));
+    Pr(__LINE__);
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax(), c((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f);
@@ -2276,11 +2268,12 @@ void RecButtons(float h) {
         }
     }
     if (hit) g_recentPaused = !g_recentPaused;
-    Help(g_recentPaused ? "Recording paused: press to record what plays again." : "Recording what plays (first person on): press to pause; the list stays.");
+    hsk::Tip(g_recentPaused ? "Recording paused: press to record what plays again." : "Recording what plays (first person on): press to pause; the list stays.");
     ImGui::SameLine(0, ImGui::GetStyle().ItemInnerSpacing.x);
     if (ImGui::Button("##rclr", ImVec2(h, h))) g_recentN = 0;
-    UndoArrow();
-    Help("Clears the Recent list.");
+    hsk::ResetGlyph(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetColorU32(ImGuiCol_Text));   // (the kit's reset arrow)
+    Pr(__LINE__);
+    hsk::Tip("Clears the Recent list.");
 }
 // Recent (always recorded while first person is on, the last 20): newest first, each pair once; q filters by name / group
 // 1.12.153 (user): a table, heads Action | Animation | Group | Edit:. Narrow: no Group column (its button stays); a name
@@ -2298,7 +2291,7 @@ void RecentList(const char* q) {
         if (rn < RECENT_N) { rk[rn] = k; rt[rn] = t; rn++; }
     }
     float bw = EditBtnsW(false);
-    bool grp = ImGui::GetContentRegionAvail().x >= bw + ImGui::GetFontSize() * 24;
+    bool grp = hsk::Room() >= bw + hsk::Em() * 24;
     int nc = grp ? 4 : 3;
     if (!ImGui::BeginTable("recent", nc, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX)) return;
     ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch, 1.0f);
@@ -2312,11 +2305,12 @@ void RecentList(const char* q) {
         bool last = c == nc - 1;
         if (last) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
         ImGui::TableHeader(ImGui::TableGetColumnName(c));
+        Pr(__LINE__);
         if (last) ImGui::PopStyleColor();
-        Help(hh[last ? 3 : c]);
+        hsk::Tip(hh[last ? 3 : c]);
         if (last) {  // 1.12.154 (user): play / pause and clear at the head's right end
             const ImGuiStyle& sy = ImGui::GetStyle();
-            float h = ImGui::GetFontSize(), x1 = ImGui::GetItemRectMax().x;
+            float h = hsk::Em(), x1 = ImGui::GetItemRectMax().x;
             ImGui::SameLine();
             ImGui::SetCursorScreenPos(ImVec2(x1 - h * 2 - sy.ItemInnerSpacing.x, ImGui::GetItemRectMin().y));
             RecButtons(h);
@@ -2339,8 +2333,9 @@ void RecentList(const char* q) {
 bool Chip(const char* label, bool on, const char* help) {
     if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     bool hit = ImGui::SmallButton(label);
+    Pr(__LINE__);
     if (on) ImGui::PopStyleColor();
-    Help(help);
+    hsk::Tip(help);
     return hit;
 }
 float ChipsW(const char* const* labels, int n) {
@@ -2351,7 +2346,7 @@ float ChipsW(const char* const* labels, int n) {
 }
 // 1.12.113 (user: settings that belong together): an open group's body in a box, lighter than the window
 void GroupBoxBegin(const char* id) {
-    float fs = ImGui::GetFontSize();
+    float fs = hsk::Em();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(1, 1, 1, 0.04f));
     ImVec4 bd = ImGui::GetStyleColorVec4(ImGuiCol_Border); bd.w *= 0.8f;
     ImGui::PushStyleColor(ImGuiCol_Border, bd);
@@ -2375,8 +2370,8 @@ void ChangedNote(const char* lab, int n, bool vd = false, float stop = 0) {  // 
     else snprintf(t, sizeof t, "%s", VIEW_DIFF);
     // 1.12.154 (user): after the name (the right end has the group's buttons); left out where they would meet
     if (stop > 0) {
-        float x = ImGui::GetItemRectMin().x + ImGui::GetTreeNodeToLabelSpacing() + ImGui::CalcTextSize(lab).x + ImGui::GetFontSize() * 0.6f;
-        if (x + ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize() * 0.85f, FLT_MAX, 0, t).x > stop) return;
+        float x = ImGui::GetItemRectMin().x + ImGui::GetTreeNodeToLabelSpacing() + ImGui::CalcTextSize(lab).x + hsk::Em() * 0.6f;
+        if (x + ImGui::GetFont()->CalcTextSizeA(hsk::Em() * 0.85f, FLT_MAX, 0, t).x > stop) return;
     }
     DimIn(lab, t, stop <= 0);
 }
@@ -2393,8 +2388,9 @@ void GroupList(int nr, int nowSt, int nowCl, const char* q, int& shownG) {
             if (g_setAll >= 0) ImGui::SetNextItemOpen(g_setAll == 1);
             else if (g_fltNew && q) ImGui::SetNextItemOpen(true);
             bool open = ImGui::TreeNodeEx("g", ImGuiTreeNodeFlags_SpanFullWidth, "%s", "All actions");
+            hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
             ChangedNote("All actions", lines);
-            Help("Defaults for every action group: an option set here counts for each group that keeps its own default of it. Groups, actions and animations can still set their own.");
+            hsk::Tip("Defaults for every action group: an option set here counts for each group that keeps its own default of it. Groups, actions and animations can still set their own.");
             if (open) {
                 GroupBoxBegin("gbox");
                 ImGui::TextDisabled("Counts for every group that has not changed the line itself (*).");
@@ -2447,10 +2443,10 @@ void GroupList(int nr, int nowSt, int nowCl, const char* q, int& shownG) {
         else if (g_fltNew && (FocusOn() || q || g_chip == CH_PLAYING)) ImGui::SetNextItemOpen(true);
         char gl[64]; snprintf(gl, sizeof gl, "%s%s", g == g_nowType ? "> " : "", TypeLabel(g));
         bool open = ImGui::TreeNodeEx("g", ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_AllowOverlap, "%s", gl);
-        Help(TypeHelp(g));
-        float toolX = GroupLineX(g);
-        ChangedNote(gl, changed, EntViewDiff(ge), toolX);
-        GroupLineTools(g, ge, gOwn, toolX);  // 1.12.154 (user): Rename / Remove / back to default on the group's line
+        hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
+        hsk::Tip(TypeHelp(g));
+        ChangedNote(gl, changed, EntViewDiff(ge), GroupLineX(g));
+        GroupLineTools(g, ge, gOwn, gl);  // 1.12.154 (user): Rename / Remove / back to default on the group's line
         if (open) {
             GroupBoxBegin("gbox");
             if (opts) {
@@ -2471,12 +2467,13 @@ void GroupList(int nr, int nowSt, int nowCl, const char* q, int& shownG) {
                 ImGui::Indent();
                 const char* pv = "+ add an action or animation ...";
                 ImGui::SetNextItemWidth(ImGui::CalcTextSize(pv).x + ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.x * 3);
-                ImGui::SetNextWindowSizeConstraints(ImVec2(ImGui::GetFontSize() * 26, 0), ImVec2(FLT_MAX, ImGui::GetFontSize() * 30));
+                ImGui::SetNextWindowSizeConstraints(ImVec2(hsk::Em() * 26, 0), ImVec2(FLT_MAX, hsk::Em() * 30));
                 if (ImGui::BeginCombo("##add", pv, ImGuiComboFlags_HeightLargest)) {
                     GroupBrowse(g);
                     ImGui::EndCombo();
                 }
-                Help("Every action and animation of this group; \"add\" gives one its own settings.");
+                Pr(__LINE__);
+                hsk::Tip("Every action and animation of this group; \"add\" gives one its own settings.");
                 ImGui::Unindent();
             }
             GroupBoxEnd();
@@ -2499,9 +2496,8 @@ void TabEntries(int nr) {
     g_nowType = nr >= 0 ? TypePick(nr, g_nowAs, g_nowClip).t : -1;  // Phase B: the action group playing now
     int nowSt = g_nowAs[0] ? MemberFind(K_STATE, g_nowAs) : -1, nowCl = g_nowClip[0] ? MemberFind(K_CLIP, g_nowClip) : -1;
     // ---- Playing now: what plays, Edit action / Edit animation ----
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Playing now:");
-    Help("What he does now: the action, the animation, its action group.");
+    hsk::Label("Playing now:");
+    hsk::Tip("What he does now: the action, the animation, its action group.");
     ImGui::SameLine();
     if (!g_nowAs[0] && !g_nowClip[0]) ImGui::TextDisabled("-");
     else {
@@ -2516,25 +2512,24 @@ void TabEntries(int nr) {
     ImGui::Spacing();
     // ---- one filter box, the chips ----
     const ImGuiStyle& sy = ImGui::GetStyle();
-    float fw = ImGui::GetContentRegionAvail().x - ChipsW(CH_LABEL, CH_N) - sy.ItemSpacing.x;
-    if (g_chip != CH_RECENT) fw -= ImGui::GetFrameHeight() + sy.ItemSpacing.x;  // 1.12.154: the open / close arrow
-    bool chipLine = fw < ImGui::GetFontSize() * 14;  // 1.12.113: narrow: the chips on their own line
+    float fw = hsk::Room() - ChipsW(CH_LABEL, CH_N) - sy.ItemSpacing.x;
+    if (g_chip != CH_RECENT) fw -= ImGui::GetFrameHeight() + hsk::WideGap();  // 1.12.154: the open / close arrow (HSML 2.1: at the right end, hsk::SameLineRight)
+    bool chipLine = fw < hsk::Em() * 14;  // 1.12.113: narrow: the chips on their own line
     ImGui::SetNextItemWidth(chipLine ? -FLT_MIN : fw);
     if (TextField("##flt", "filter: name, group or game name", g_flt, sizeof g_flt)) g_focus = NO_ENT;
-    Help("Shows only what matches: an action group, an action or an animation, by its name or game name. Matches without own settings show dim, with \"add\".");
+    hsk::Tip("Shows only what matches: an action group, an action or an animation, by its name or game name. Matches without own settings show dim, with \"add\".");
     for (int c = 0; c < CH_N; c++) {
-        if (c || !chipLine) ImGui::SameLine();
+        if (c) hsk::SameLineIfFits(hsk::ButtonW(CH_LABEL[c])); else if (!chipLine) ImGui::SameLine();   // (HSML 2.1: a chip that doesn't fit goes to the next line)
         if (Chip(CH_LABEL[c], g_chip == c, CH_HELP[c])) { if (FocusOn() || c == CH_ALL) g_flt[0] = 0; g_focus = NO_ENT; g_chip = c; }
     }
     // 1.12.153 (user): "Same for both Links" moved into each entry window; 1.12.160: the header's Link, Apply to both
     // 1.12.154 (user): Recent's play / pause and clear sit in its table's "Edit:" head (RecentList)
     if (g_chip != CH_RECENT) {   // 1.12.113 (user): one arrow opens / closes every group
         bool& allOpen = g_actAllOpen;
-        ImGui::SameLine();
-        float x = ImGui::GetWindowContentRegionMax().x - ImGui::GetFrameHeight();
-        if (x > ImGui::GetCursorPosX()) ImGui::SetCursorPosX(x);
+        hsk::SameLineRight(ImGui::GetFrameHeight());
         if (ImGui::ArrowButton("##all", allOpen ? ImGuiDir_Up : ImGuiDir_Down)) { allOpen = !allOpen; g_setAll = allOpen ? 1 : 0; }
-        Help(allOpen ? "Closes every group." : "Opens every group.");
+        Pr(__LINE__);
+        hsk::Tip(allOpen ? "Closes every group." : "Opens every group.");
     }
     // the filter changed: an added entry with nothing changed leaves the list; the groups it shows open once
     {
@@ -2598,10 +2593,10 @@ template <class T> void PassFloats(const T& v, T* dst, int c, unsigned mask) {
 }
 // label | value (two pairs per line when the window is wide enough)
 bool BeginItemGrid(const char* id, int n) {
-    int pairs = n == 1 && ImGui::GetContentRegionAvail().x >= ImGui::GetFontSize() * 44 ? 2 : 1;
-    if (!ImGui::BeginTable(id, pairs * (1 + n), ImGuiTableFlags_SizingFixedFit)) return false;
+    int pairs = n == 1 && !hsk::Narrow() ? 2 : 1;   // (HSML 2.1: the kit's narrow rule; was 44 letters)
+    if (!ImGui::BeginTable(id, pairs * (1 + n), ImGuiTableFlags_SizingFixedFit, ImVec2(hsk::Room(), 0))) return false;
     for (int i = 0; i < pairs; i++) {
-        ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 12);
+        ImGui::TableSetupColumn("l", ImGuiTableColumnFlags_WidthFixed, hsk::Em() * 12);
         for (int k = 0; k < n; k++) ImGui::TableSetupColumn("v", ImGuiTableColumnFlags_WidthStretch);
     }
     return true;
@@ -2611,12 +2606,13 @@ void ItemRow(const char* label, const char* help, float* p, float def, float lo,
     char lab[64]; snprintf(lab, sizeof lab, !IsDef(*p, def) ? "%s *" : "%s", label);
     ImGui::PushID(label);
     ImGui::TableNextColumn();
-    ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(lab); Help(help);
+    ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(lab); hsk::Tip(help);
     ImGui::TableNextColumn();
-    ImGui::SetNextItemWidth(-ResetSpace());
+    ImGui::SetNextItemWidth(-hsk::ResetSpace());
     float d = *p * scale;
     if (ImGui::SliderFloat("##v", &d, lo, hi, fmt, ImGuiSliderFlags_AlwaysClamp)) *p = d / scale;
-    Help(help);
+    Pr(__LINE__);
+    hsk::Tip(help);
     ResetFloat(p, def, fmt, scale);
     ImGui::PopID();
 }
@@ -2627,7 +2623,7 @@ template <class F> void ItemBox(const char* id, const char* lab, const char* dim
     ImGuiID key = ImGui::GetID("isopen");
     bool isOpen = stg->GetBool(key);
     if (openNext) { isOpen = true; stg->SetBool(key, true); }
-    float fs = ImGui::GetFontSize();
+    float fs = hsk::Em();
     ImVec4 bg = ImGui::GetStyleColorVec4(ImGuiCol_Header); bg.w *= 0.22f;  // R5: the same fill closed and open; 1.12.113: more
     ImVec4 bd = ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive); bd.w *= isOpen ? 1.f : 0.5f;
     ImGui::PushStyleColor(ImGuiCol_ChildBg, bg);
@@ -2639,8 +2635,9 @@ template <class F> void ItemBox(const char* id, const char* lab, const char* dim
     ImGui::PopStyleVar(2);
     ImGui::SetNextItemOpen(isOpen, ImGuiCond_Always);
     bool nowOpen = ImGui::TreeNodeEx("ent", ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanFullWidth, "%s", lab);  // 1.12.78 (user): the whole line opens
+    hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
     DimIn(lab, dim);
-    Help(help);
+    hsk::Tip(help);
     if (nowOpen != isOpen) stg->SetBool(key, nowOpen);
     if (isOpen && nowOpen) body();
     ImGui::EndChild();
@@ -2664,8 +2661,8 @@ void EditItem(int i) {
             d.aim ? (now ? "Aiming with it now. Its pose applies while aiming with it." : "Its pose applies while aiming with it.")
                   : (now ? "In his hand now. Its pose applies whenever he holds it (first person on)." : "Its pose applies whenever he holds it (first person on)."),
             [&] {
-        if (ImGui::Button("Reset this item")) for (int sl = 0; sl < SLOT_N; sl++) { g_item[sl][i] = ITEM_DEF; if (!d.aim) g_itemOn[sl][i] = false; }
-        Help(d.aim ? "This item's settings back to default, both Links and both camera modes." : "This item's settings back to default, both Links and both camera modes: the game's pose again.");
+        if (hsk::Button("Reset this item", d.aim ? "This item's settings back to default, both Links and both camera modes." : "This item's settings back to default, both Links and both camera modes: the game's pose again."))
+            for (int sl = 0; sl < SLOT_N; sl++) { g_item[sl][i] = ITEM_DEF; if (!d.aim) g_itemOn[sl][i] = false; }
         if (!has) {
             const char* w = d.ages == 1 ? "Child" : "Adult";
             ImGui::TextDisabled("%s Link only: choose %s at the top to change it.", w, w);
@@ -2681,16 +2678,16 @@ void EditItem(int i) {
         const char* const H_ITR = "Turns the item in his hand. Try each: 1, 2, 3 are the item's own axes.";
         const char* const H_ITS = "Moves the item in his hand, in cm. Try each.";
         if (d.aim) {
-            ImGui::SeparatorText("Arms while aiming");
-            Help("Both arms and the item, only while aiming with it.");
+            hsk::Section("Arms while aiming");
+            hsk::Tip("Both arms and the item, only while aiming with it.");
             if (BeginItemGrid("arm", 1)) {
                 row("Arm turn left/right", &ItemPose::armYaw, -45, 45, "%.0f deg", H_ARMY);
                 row("Arm turn up/down", &ItemPose::armPitch, -45, 45, "%.0f deg", H_ARMP);
                 ImGui::EndTable();
             }
         }
-        ImGui::SeparatorText("Item pose");
-        Help(d.aim ? "The item in his hand while aiming with it." : "The item in his hand whenever he holds it.");
+        hsk::Section("Item pose");
+        hsk::Tip(d.aim ? "The item in his hand while aiming with it." : "The item in his hand whenever he holds it.");
         if (BeginItemGrid("itr", 1)) {
             // 1.12.78 (user): no Hand row: the hand is fixed per item (ITEMS)
             row("Item turn 1", &ItemPose::rx, -90, 90, "%.0f deg", H_ITR);
@@ -2716,8 +2713,7 @@ void EditShield() {
     int c = MSel();
     char lab[48]; snprintf(lab, sizeof lab, "%sShield%s", cur ? "> " : "", own ? " *" : "");
     ItemBox("shield", lab, "", false, cur ? "Shield up now." : "How the raised shield follows your view (first person).", [&] {
-        if (ImGui::Button("Reset shield")) for (int sl = 0; sl < SLOT_N; sl++) g_shield[sl] = SHIELD_DEF;
-        Help("The shield's settings back to default, both Links and both camera modes.");
+        if (hsk::Button("Reset shield", "The shield's settings back to default, both Links and both camera modes.")) for (int sl = 0; sl < SLOT_N; sl++) g_shield[sl] = SHIELD_DEF;
         ShieldSet v = g_shield[c];
         auto row = [&](const char* l, float ShieldSet::*m, float lo, float hi, const char* fmt, const char* h, float scale = 1) {
             ItemRow(l, h, &(v.*m), SHIELD_DEF.*m, lo, hi, fmt, scale);
@@ -2748,35 +2744,32 @@ void TabItems() {
     // ---- Holding now: [Edit] (the Link playing) ----
     int hn = s.heldItem;
     if (hn >= IT_N) hn = -1;
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Holding now:");
-    Help("The item in his hand now.");
+    hsk::Label("Holding now:");
+    hsk::Tip("The item in his hand now.");
     ImGui::SameLine();
     if (hn >= 0) {
         ImGui::TextUnformatted(ItemLabel(hn, g_age));
         if (g_heldBy[0]) { char t[96]; snprintf(t, sizeof t, "recognised by %s", g_heldBy); SmallDim(t); }  // 1.12.77: the state / clip that told it
     } else ImGui::TextDisabled("-");
     {
-        const ImGuiStyle& sy = ImGui::GetStyle();
-        float x = ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize("Edit").x - sy.FramePadding.x * 2;
-        ImGui::SameLine();
-        if (x > ImGui::GetCursorPosX()) ImGui::SetCursorPosX(x);
+        hsk::SameLineRight(hsk::ButtonW("Edit"));
         ImGui::BeginDisabled(hn < 0);
         if (ImGui::SmallButton("Edit")) ItemEdit(hn);
+        Pr(__LINE__);
         ImGui::EndDisabled();
-        Help("Shows only this item in the list below, opened, with its own settings (made if it has none). \"All groups\" brings the list back.");
+        hsk::Tip("Shows only this item in the list below, opened, with its own settings (made if it has none). \"All groups\" brings the list back.");
     }
     ImGui::Spacing();
     // ---- filter, chips, Same for both Links ----
     const ImGuiStyle& sy = ImGui::GetStyle();
-    float fw = ImGui::GetContentRegionAvail().x - ChipsW(ICH_LABEL, 2) - sy.ItemSpacing.x;
-    bool chipLine = fw < ImGui::GetFontSize() * 14;  // 1.12.113: narrow: the chips on their own line
+    float fw = hsk::Room() - ChipsW(ICH_LABEL, 2) - sy.ItemSpacing.x;
+    bool chipLine = fw < hsk::Em() * 14;  // 1.12.113: narrow: the chips on their own line
     ImGui::SetNextItemWidth(chipLine ? -FLT_MIN : fw);
     if (TextField("##iflt", "filter: item or group", g_iflt, sizeof g_iflt)) g_ifocus = -1;
-    Help("Shows only the items that match.");
+    hsk::Tip("Shows only the items that match.");
     const char* const ICH_HELP[2] = {"Every item group (and clears the filter).", "Only what differs from the defaults."};
     for (int c = 0; c < 2; c++) {
-        if (c || !chipLine) ImGui::SameLine();
+        if (c) hsk::SameLineIfFits(hsk::ButtonW(ICH_LABEL[c])); else if (!chipLine) ImGui::SameLine();
         if (Chip(ICH_LABEL[c], g_ichip == c, ICH_HELP[c])) { if (g_ifocus >= 0 || c == 0) g_iflt[0] = 0; g_ifocus = -1; g_ichip = c; }
     }
     bool fltNew;
@@ -2809,6 +2802,7 @@ void TabItems() {
         ImGui::PushID(g.label);
         if (fltNew && (g_ifocus >= 0 || q || g_ichip)) ImGui::SetNextItemOpen(true);
         bool open = ImGui::TreeNodeEx("g", ImGuiTreeNodeFlags_SpanFullWidth, "%s", g.label);
+        hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
         ChangedNote(g.label, changed);
         if (open) {
             GroupBoxBegin("gbox");
@@ -2824,6 +2818,7 @@ void TabItems() {
         shownG++;
         if (fltNew && (q || g_ichip)) ImGui::SetNextItemOpen(true);
         bool open = ImGui::TreeNodeEx("shg", ImGuiTreeNodeFlags_SpanFullWidth, "%s", "Shield");
+        hsk::ProbedTree(__LINE__, "menu.inc");   // (a tree line: the check also tries A on it)
         ChangedNote("Shield", shCh ? 1 : 0);
         if (open) { GroupBoxBegin("gbox"); EditShield(); GroupBoxEnd(); ImGui::TreePop(); }
     }
@@ -2833,45 +2828,44 @@ void TabItems() {
 // ---- Presets: files in presets\ next to Triforce.exe (1.10.76); 1.12.16: always every setting (user: no parts) ----
 void TabPresets() {
     static char names[64][48];
-    static int count = -1, sel = -1, delConfirm, ovConfirm;
-    static double listT, delT, ovT;
+    static int count = -1, sel = -1, delAsk, ovAsk;   // delAsk / ovAsk: Delete's / Overwrite's question shows (hsk::Confirm)
+    static double listT;
     if (count < 0 || ImGui::GetTime() - listT > 2) { count = HostPresetList(names, 64); listT = ImGui::GetTime(); if (sel >= count) sel = -1; }
     static char nm[41];
-    if (!count) ImGui::TextDisabled("No presets yet. Save one below.");
-    else if (ImGui::BeginListBox("##pl", ImVec2(-FLT_MIN, ImGui::GetTextLineHeightWithSpacing() * (count < 6 ? count : 6) + 6))) {
-        for (int i = 0; i < count; i++)
-            if (ImGui::Selectable(names[i], sel == i)) { sel = i; delConfirm = 0; int k = 0; for (; names[i][k] && k < 40; k++) nm[k] = names[i][k]; nm[k] = 0; }
+    if (!count) hsk::Hint("No presets yet. Save one below.");
+    else if (ImGui::BeginListBox("##pl", ImVec2(-FLT_MIN, ImGui::GetTextLineHeightWithSpacing() * (count < 6 ? count : 6) + ImGui::GetStyle().FramePadding.y * 2))) {
+        for (int i = 0; i < count; i++) {
+            if (ImGui::Selectable(names[i], sel == i)) { sel = i; delAsk = 0; int k = 0; for (; names[i][k] && k < 40; k++) nm[k] = names[i][k]; nm[k] = 0; }
+            Pr(__LINE__);
+        }
         ImGui::EndListBox();
+        Pr(__LINE__);
     }
-    if (delConfirm && ImGui::GetTime() - delT > 4) delConfirm = 0;
+    if (sel < 0) delAsk = 0;
     bool noSel = sel < 0;  // 1.12.117: kept for the EndDisabled below (Delete sets sel = -1 in between: one EndDisabled too many)
     if (noSel) ImGui::BeginDisabled();
-    if (ImGui::Button("Load")) HostPresetLoad(names[sel]);
-    Help("Loads the chosen preset. Press Save (bottom) to keep it for the next start.");  // 1.12.80 (menu v2)
-    ImGui::SameLine();
-    if (ImGui::Button(delConfirm ? "Press again to delete###pdel" : "Delete###pdel")) {
-        if (delConfirm) { HostPresetDelete(names[sel]); delConfirm = 0; sel = -1; count = -1; }
-        else { delConfirm = 1; delT = ImGui::GetTime(); }
+    if (!delAsk) {
+        if (hsk::Button("Load", "Loads the chosen preset. Press Save (bottom) to keep it for the next start.")) HostPresetLoad(names[sel]);  // 1.12.80 (menu v2)
+        hsk::SameLineIfFits(hsk::ButtonW("Delete"));
     }
-    Help("Deletes the chosen preset (press twice).");
+    // HSML 2.1 (5c): Delete and Overwrite ask with the kit's hsk::Confirm (were: press twice within 4 s)
+    if (hsk::Confirm("Delete", "Delete the chosen preset?", &delAsk, "Delete", "Deletes the chosen preset (asks first).")) { HostPresetDelete(names[sel]); sel = -1; count = -1; }
     if (noSel) ImGui::EndDisabled();
-    ImGui::SeparatorText("Save as");
+    hsk::Section("Save as");
     ImGui::SetNextItemWidth(-FLT_MIN);
     TextField("##pn", "name (letters, digits, space - _)", nm, sizeof nm);
-    Help(HOST_PC ? "The preset's name; it becomes presets\\<name>.txt in the mod's folder (mods\\Immersive Camera)." : "The preset's name; it becomes OoT-Mods/presets/<name>.txt on the SD card.");
+    hsk::Tip(HOST_PC ? "The preset's name; it becomes presets\\<name>.txt in the mod's folder (mods\\Immersive Camera)." : "The preset's name; it becomes OoT-Mods/presets/<name>.txt on the SD card.");
     const int parts = SP_ALL;
     bool exists = false;
     for (int i = 0; i < count; i++) { int k = 0; while (nm[k] && names[i][k] == nm[k]) k++; if (!nm[k] && !names[i][k]) exists = true; }
-    if (ovConfirm && ImGui::GetTime() - ovT > 4) ovConfirm = 0;
+    if (!exists) ovAsk = 0;
     if (!parts || !nm[0]) ImGui::BeginDisabled();
-    if (ImGui::Button(exists ? (ovConfirm ? "Press again to overwrite###psave" : "Overwrite###psave") : "Save preset###psave")) {
-        if (exists && !ovConfirm) { ovConfirm = 1; ovT = ImGui::GetTime(); }
-        else { HostPresetSave(nm, parts); ovConfirm = 0; count = -1; }
-    }
     // 1.12.162 (phase 15d): a preset is every setting, so all 4 slots (both Links, both camera modes; test preset-slots)
-    Help(exists ? "A preset with this name exists: press twice to replace it." : "Saves every setting as it is now: both Links and both camera modes.");
+    if (exists) {
+        if (hsk::Confirm("Overwrite", "A preset with this name exists. Replace it?", &ovAsk, "Overwrite", "A preset with this name exists: replaces it (asks first).")) { HostPresetSave(nm, parts); count = -1; }
+    } else if (hsk::Button("Save preset", "Saves every setting as it is now: both Links and both camera modes.")) { HostPresetSave(nm, parts); count = -1; }
     if (!parts || !nm[0]) ImGui::EndDisabled();
-    if (const char* m = HostPresetMsg()) if (*m) ImGui::TextWrapped("%s", m);
+    if (const char* m = HostPresetMsg()) if (*m) hsk::Para(m);
 }
 
 // ---- Debug: third person, the hidden game camera, what plays, the mouse aim loop, the trace log (1.12.16: saved;
@@ -2880,7 +2874,7 @@ void TabPresets() {
 void TabDebug(int nr) {
     const Tune& D = TuneDef();
     // 1.12.80 (menu v2): third person on / Distance moved to the View tab; Show head stays here as a test tick
-    ImGui::SeparatorText("Third person");
+    hsk::Section("Third person");
     if (BeginGrid("watch")) {
         bool watch = g_fpMode == FM_IMM;  // menu v2 step 6: View = Third person
         if (!watch) ImGui::BeginDisabled();
@@ -2888,35 +2882,35 @@ void TabDebug(int nr) {
         bool showHead = g_tune.watchHide == 0;
         RowLabel("Show head", hS);
         if (ImGui::Checkbox("##whead", &showHead)) g_tune.watchHide = showHead ? 0.f : 1.f;
-        Help(hS);
+        Pr(__LINE__);
+        hsk::Tip(hS);
         if (ResetBtn(showHead, "on")) g_tune.watchHide = 0.f;
         // menu v2 step 6 (A1 test: backwards walk in third person)
         const char* hE = "On: the game places its camera and hears at his eyes. Off: at the camera behind him.";
-        RowLabel("Game uses eyes", hE); Tick("##tpeye", &g_tune.tpActorEye); Help(hE); ResetTick(&g_tune.tpActorEye, D.tpActorEye);
+        RowLabel("Game uses eyes", hE); Tick("##tpeye", &g_tune.tpActorEye); hsk::Tip(hE); ResetTick(&g_tune.tpActorEye, D.tpActorEye);
         // 1.12.102 (user): the game's camera in third person back here as a test (its values: Camera tab while chosen)
         const char* hC = "Ours: the mod's camera. The game's: its own camera, his walk and turns still the mod's (test).\nIts distance, height, side, tilt and field of view then show on the Camera tab.";
         static const char* const GC_LABEL[2] = {"Ours", "The game's"};
         int gcI = g_tune.tpGame != 0 ? 1 : 0;
         RowLabel("Third person camera", hC);
-        if (ImGui::Combo("##tpgc", &gcI, GC_LABEL, 2)) g_tune.tpGame = static_cast<float>(gcI);
-        Help(hC);
-        if (ResetCombo(&gcI, D.tpGame != 0 ? 1 : 0, GC_LABEL)) g_tune.tpGame = static_cast<float>(gcI);
+        const int gcDef = D.tpGame != 0 ? 1 : 0;
+        if (hsk::Choice("##tpgc", &gcI, GC_LABEL, 2, hC, &gcDef)) g_tune.tpGame = static_cast<float>(gcI);
         if (!watch) ImGui::EndDisabled();
         ImGui::EndTable();
     }
     // R4 (menu v3, decision 7): the Body edits ticks (1.12.70) and the Turn hold sliders (1.10.93) left the menu; their
     // values stay in struct Tune and the settings file ([look] edit_* / turn_*), set with tools/tune.py
     // 1.12.51 (user): the hidden game camera (fog, culling and his steering follow it) behind the first-person view
-    ImGui::SeparatorText("Game camera (hidden)");
+    hsk::Section("Game camera (hidden)");
     if (BeginGrid("gcam")) {
         const char* hG = "How far the game's own camera sits from Link while first person shows. It is hidden, but the fog and what gets drawn follow it: close to his eye it sees what you see. 0 = the game's own distance.";
-        RowLabel("Distance", hG); ImGui::SliderFloat("##gcd", &g_tune.camDist, 0, 6, g_tune.camDist > 0 ? "%.2f m" : "game's own", ImGuiSliderFlags_AlwaysClamp); Help(hG);
+        RowLabel("Distance", hG); ImGui::SliderFloat("##gcd", &g_tune.camDist, 0, 6, g_tune.camDist > 0 ? "%.2f m" : "game's own", ImGuiSliderFlags_AlwaysClamp); Pr(__LINE__); hsk::Tip(hG);
         ResetFloat(&g_tune.camDist, D.camDist, D.camDist > 0 ? "%.2f m" : "game's own");
         const char* hP = "Lowest pitch the game camera is given (deg, + = above him looking down). -85 = it follows your view fully; 0 = it never goes below level (keeps it out of the ground when far away). High values (up to 89 = straight down) keep it looking down whatever you look at: the ground fog stays.";
-        RowLabel("Lowest pitch", hP); ImGui::SliderFloat("##gcp", &g_tune.camPitchMin, -85, 89, "%.0f deg", ImGuiSliderFlags_AlwaysClamp); Help(hP); ResetFloat(&g_tune.camPitchMin, D.camPitchMin, "%.0f deg");
+        RowLabel("Lowest pitch", hP); ImGui::SliderFloat("##gcp", &g_tune.camPitchMin, -85, 89, "%.0f deg", ImGuiSliderFlags_AlwaysClamp); Pr(__LINE__); hsk::Tip(hP); ResetFloat(&g_tune.camPitchMin, D.camPitchMin, "%.0f deg");
         ImGui::EndTable();
     }
-    ImGui::SeparatorText("Now");
+    hsk::Section("Now");
     if (BeginGrid("now")) {
         RowLabel("Body state", "The game's body state (as name) now."); ImGui::TextUnformatted(g_nowAs[0] ? g_nowAs : "-");
         RowLabel("Animation", "The animation clip playing now (slot 0)."); ImGui::TextUnformatted(g_nowClip[0] ? g_nowClip : "-");
@@ -2928,7 +2922,7 @@ void TabDebug(int nr) {
     }
     // 1.12.60 phase 14a: the core rework's mode classifier (read only: shows what the new core would do, changes nothing)
     // 1.12.61 phase 14b: the look core; 1.12.63 (14d): the only one (its test switch removed)
-    ImGui::SeparatorText("Core rework");
+    hsk::Section("Core rework");
     if (BeginGrid("core")) {
         const CoreNow c = g_core;
         const CoreMode& d = CORE_MODE[c.mode < CM_N ? c.mode : 0];
@@ -2955,27 +2949,27 @@ void TabDebug(int nr) {
     }
     // 1.12.57: the mouse while aiming, our aim yaw + a feedback loop on the game's right stick. 1.12.65: On / sensitivity
     // moved to Aiming items
-    if (HOST_PC) ImGui::SeparatorText("Mouse aim loop");
+    if (HOST_PC) hsk::Section("Mouse aim loop");
     if (HOST_PC && BeginGrid("amouse")) {
         const char* h;
         // 1.12.80 (menu v2): Loop gain removed here: it is Controls' Aim catch-up speed (aimLoopK, 6.0 = 100 %)
         h = "Stick per radian / s of his own turn rate: brakes the loop (less overshoot).";
-        RowLabel("Damping", h); ImGui::SliderFloat("##amd", &g_tune.aimLoopD, 0.f, 0.2f, "%.3f", ImGuiSliderFlags_AlwaysClamp); Help(h); ResetFloat(&g_tune.aimLoopD, D.aimLoopD, "%.3f");
+        RowLabel("Damping", h); ImGui::SliderFloat("##amd", &g_tune.aimLoopD, 0.f, 0.2f, "%.3f", ImGuiSliderFlags_AlwaysClamp); Pr(__LINE__); hsk::Tip(h); ResetFloat(&g_tune.aimLoopD, D.aimLoopD, "%.3f");
         h = "Error (deg) below which the stick is released.";
-        RowLabel("Dead zone", h); ImGui::SliderFloat("##amz", &g_tune.aimLoopDead, 0.f, 2.f, "%.2f deg", ImGuiSliderFlags_AlwaysClamp); Help(h); ResetFloat(&g_tune.aimLoopDead, D.aimLoopDead, "%.2f deg");
+        RowLabel("Dead zone", h); ImGui::SliderFloat("##amz", &g_tune.aimLoopDead, 0.f, 2.f, "%.2f deg", ImGuiSliderFlags_AlwaysClamp); Pr(__LINE__); hsk::Tip(h); ResetFloat(&g_tune.aimLoopDead, D.aimLoopDead, "%.2f deg");
         bool fl = g_tune.aimLoopSign > 0;
         h = "Flip the stick's direction if he turns away from the aim instead of toward it.";
-        RowLabel("Flip direction", h); if (ImGui::Checkbox("##amf", &fl)) g_tune.aimLoopSign = fl ? 1.f : -1.f; Help(h);
+        RowLabel("Flip direction", h); if (ImGui::Checkbox("##amf", &fl)) g_tune.aimLoopSign = fl ? 1.f : -1.f; Pr(__LINE__); hsk::Tip(h);
         if (ResetBtn(fl == (D.aimLoopSign > 0), "%s", D.aimLoopSign > 0 ? "on" : "off")) g_tune.aimLoopSign = D.aimLoopSign;
         h = "1.12.58: what the loop steers: ticked = the game's aim camera (where the arrow flies), unticked = his body's facing (1.12.57).";
-        RowLabel("Steer the aim camera", h); Tick("##amc", &g_tune.aimLoopCam); Help(h); ResetTick(&g_tune.aimLoopCam, D.aimLoopCam);
+        RowLabel("Steer the aim camera", h); Tick("##amc", &g_tune.aimLoopCam); hsk::Tip(h); ResetTick(&g_tune.aimLoopCam, D.aimLoopCam);
         RowLabel("Now", "Whether the loop runs, the error between the aim and his facing, his turn rate and the stick the game gets.");
         if (s.alOn) ImGui::Text("active  err %.2f deg  rate %.1f deg/s  stick %.3f", s.alErr * 180 / PI, s.alRate * 180 / PI, s.alStick);
         else ImGui::TextDisabled("not active");
         ImGui::EndTable();
     }
     // 1.10.95: a focused trace log: on for one test, off after; numbered markers in hsfp.log
-    ImGui::SeparatorText("Log");
+    hsk::Section("Log");
     if (BeginGrid("log")) {
         static int recN = 0;
         const char* h = "Writes the detailed trace (log 4) to hsfp.log while ticked, between numbered markers 'rec N start' / 'rec N stop'. Tick it right before a test, untick it after. Saved like every setting: ticked at Save, it records from the next start.";  // 1.12.78
@@ -2985,7 +2979,8 @@ void TabDebug(int nr) {
             if (on) { recN++; g_tune.log = 4; FP_LOG("[oot_first_person] === rec %d start ===", recN); }
             else { g_tune.log = 0; FP_LOG("[oot_first_person] === rec %d stop ===", recN); }
         }
-        Help(h);
+        Pr(__LINE__);
+        hsk::Tip(h);
         if (on) { ImGui::SameLine(); ImGui::Text("rec %d", recN); }
         ImGui::EndTable();
     }
@@ -3015,6 +3010,7 @@ void FpMenuPreviewState(const char* k) {
     if (!seeded) { seeded = true; DefaultSettings(); }  // the groups and the catalogue's members (no settings file offline)
     if (!__builtin_strcmp(k, "groups")) g_setAll = 1;
     if (!__builtin_strcmp(k, "adv")) g_menuAdv = true;
+    if (!__builtin_strcmp(k, "ask")) { g_menuAdv = true; if (!g_askAll) g_askAll = 2; g_capBind = B_WALK; }   // HSML 2.1: Reset all's question, the Walk binding recording
     if (!__builtin_strcmp(k, "clip")) {  // 1.12.161: an adult only animation opened (the preview plays young Link: greyed)
         static bool done;
         for (int i = 0; i < g_memN && !done; i++)
@@ -3056,60 +3052,57 @@ void FpBuildMenu() {
 }
 
 void FpMenuPage() {
+    hsk::helpTo = &g_help;   // (every hsk::Tip writes the help box's text here)
     g_help = nullptr;
-    {
-        const Bind& mb = g_bind[B_MENU];
-        char bn[48], kn[32]; BindName(mb.mask, bn, sizeof bn); HostKeyName(mb.key, kn, sizeof kn);
-        bool key = HOST_PC && mb.key;
-        if (!mb.mask && !key) ImGui::TextDisabled("ZL / ZR: tabs");  // 1.12.167: no menu binding
-        else if (!mb.mask) ImGui::TextDisabled(HOST_SHARED ? "%s: this page | ZL / ZR: tabs" : "%s: close | ZL / ZR: tabs", kn);
-        else ImGui::TextDisabled(HOST_SHARED ? "%s %s%s%s: this page | ZL / ZR: tabs" : "%s %s%s%s: close | ZL / ZR: tabs", bn,
-                            mb.trig == TR_TAP ? "press" : mb.trig == TR_DOUBLE ? "twice" : "held", key ? " or " : "", key ? kn : "");
-    }
+    // (user 2026-11-26: no plain text lines on the page) the "this page | ZL / ZR: tabs" line is gone
     // 1.12.119 (user: show that changes are not saved yet): looked at four times a second (SettingsUnsaved writes the
-    // whole settings text into a hash); shown here and on the Save button
+    // whole settings text into a hash), for the log line. (HSML 2.1: the shared menu's head shows the unsaved mark and
+    // has Save; this page's own "changes not saved yet" and Save button, for a window of its own, are gone)
     static bool unsavedNow; static double unsavedAt = -1;
     if (ImGui::GetTime() >= unsavedAt) {
         bool u = SettingsUnsaved();
         if (u != unsavedNow) FP_LOG("[oot_first_person] menu: %s", u ? "changes not saved yet" : "no unsaved changes");
         unsavedNow = u; unsavedAt = ImGui::GetTime() + 0.25;
     }
-    const bool unsaved = unsavedNow;
-    const ImVec4 amber(0.95f, 0.62f, 0.12f, 1.f);
-    if (unsaved && !HOST_SHARED) { ImGui::SameLine(); ImGui::TextColored(amber, "| changes not saved yet"); }   // (the shared menu's header says so)
     // 1.12.5 (menu rework): tabs by use; ZL / ZR switch them on the controller (L / R are ImGui's own navigation)
     // 1.12.76 (user): one Animations tab (was Actions + Cutscenes); (step 2): Re-centering tab removed (Movement tab + the groups' Re-center lines)
     // 1.12.80 (menu v2): General first (comfort settings for every view)
     // R4 (menu v3, section 3): Start / Camera / Link (were General / View / Movement), Actions (was Animations), Items,
-    // Controls, Presets
+    // Controls, Presets. HSML 2.1 (5c): the kit's tab strip (it scrolls when the tabs don't fit; hsk::TabStep: ZL / ZR)
     enum { T_START, T_CAM, T_LINK, T_ACT, T_ITEMS, T_CTRL, T_PRESETS, T_DEBUG, T_N };
     static const char* const TAB[T_N] = {"Start", "Camera", "Link", "Actions", "Items", "Controls", "Presets", "Debug"};
     static int tab = T_START;
     int nTabs = g_menuDebug ? T_N : T_DEBUG;
     if (tab >= nTabs) tab = T_START;
     int want = -1;
-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadL2, false)) want = (tab + nTabs - 1) % nTabs;
-    if (ImGui::IsKeyPressed(ImGuiKey_GamepadR2, false)) want = (tab + 1) % nTabs;
+    if (int step = hsk::TabStep()) want = (tab + step + nTabs) % nTabs;
     int nr = g_nowRule;
+    // the footer's height last frame (it wraps in a narrow window, a question of a reset adds lines); the first frame:
+    // one line of buttons and the help box
+    static float footH;
     const ImGuiStyle& st = ImGui::GetStyle();
-    float helpH = ImGui::GetTextLineHeight() * 3 + st.WindowPadding.y * 2;
-    static int footRows = 1;  // 1.12.113: the footer's lines last frame (its ticks wrap in a narrow window)
-    float foot = (ImGui::GetFrameHeight() + st.ItemSpacing.y) * static_cast<float>(footRows) + helpH + st.ItemSpacing.y * 3 + 2;
-    int rows = 1;
-    if (ImGui::BeginTabBar("tabs")) {
+    float foot = footH > 0 ? footH : ImGui::GetFrameHeight() + hsk::HelpBoxH() + st.ItemSpacing.y * 4 + 2;
+    float bodyEnd = -1;
+    // (user 2026-11-26) the header ("Edit": camera mode x Link) above the tabs, on every tab; greyed on the tabs whose
+    // rows it does not choose (Controls, Presets, Debug)
+    {
+        static int seenFrame = -10;
+        // 1.12.160 (user): every opening (g_menuFresh: the view update saw the menu open; the frame gap: the offline
+        // preview, or the page shown again) chooses the camera mode and the Link playing; while open the header keeps
+        // what you pick
+        if (g_menuFresh || ImGui::GetFrameCount() > seenFrame + 1) { g_mv = TpShare() >= 0.5f ? 1 : 0; g_ma = g_age; g_menuFresh = false; }
+        seenFrame = ImGui::GetFrameCount();
+        int shown = want >= 0 ? want : tab;
+        bool used = shown == T_START || shown == T_CAM || shown == T_LINK || shown == T_ACT || shown == T_ITEMS;
+        if (!used) ImGui::BeginDisabled();
+        MenuHeader();
+        if (!used) ImGui::EndDisabled();
+        ImGui::Spacing();
+    }
+    if (hsk::BeginTabs("tabs")) {
         for (int i = 0; i < nTabs; i++) {
-            if (!ImGui::BeginTabItem(TAB[i], nullptr, want == i ? ImGuiTabItemFlags_SetSelected : 0)) continue;
+            if (!hsk::Tab(TAB[i], want == i)) continue;
             tab = i;
-            // 1.12.148: the view header stays on top (outside "body", which scrolls); the menu opened again (a frame
-            // without it): the view you see now
-            static int seenFrame = -10;
-            // 1.12.160 (user): every opening (g_menuFresh: the view update saw the menu open; the frame gap: the offline
-            // preview, or the page shown again) chooses the camera mode and the Link playing; while open the header keeps
-            // what you pick
-            if (g_menuFresh || ImGui::GetFrameCount() > seenFrame + 1) { g_mv = TpShare() >= 0.5f ? 1 : 0; g_ma = g_age; g_menuFresh = false; }
-            seenFrame = ImGui::GetFrameCount();
-            // 1.12.160 (15b): the header on every settings tab, none on Controls (global)
-            if (i == T_START || i == T_CAM || i == T_LINK || i == T_ACT || i == T_ITEMS) MenuHeader();
             ImGui::BeginChild("body", ImVec2(0, -foot), ImGuiChildFlags_NavFlattened);
             switch (i) {
                 case T_START: TabStart(); break;
@@ -3133,31 +3126,26 @@ void FpMenuPage() {
                 case T_DEBUG: TabDebug(nr); break;
             }
             ImGui::EndChild();
-            ImGui::EndTabItem();
+            bodyEnd = ImGui::GetItemRectMax().y;
+            hsk::EndTab();
         }
-        ImGui::EndTabBar();
+        hsk::EndTabs();
     }
 
-    // footer, the same on every tab
+    // footer, the same on every tab: Reset <tab> and Reset all (they ask first: hsk::Confirm, the question under the
+    // button; 1.12.154 asked in a popup), the Advanced and Debug tab ticks (1.12.113: a piece that no longer fits goes
+    // to the next line), then the help box
+    if (g_askFor != tab) { g_askTab = 0; g_askFor = tab; }   // (another tab: its question goes)
     ImGui::Separator();
-    if (!HOST_SHARED) {   // (the Save button is in the shared menu's header)
-    if (unsaved) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f, 0.42f, 0.05f, 1.f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.85f, 0.52f, 0.08f, 1.f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, amber);
-    }
-    if (ImGui::Button(unsaved ? "Save *###save" : "Save###save")) { HostSaveSettings(); unsavedAt = -1; }
-    if (unsaved) ImGui::PopStyleColor(3);
-    Help(unsaved ? "You have changes that are not saved yet: they last until the game closes. Save keeps them for the next start (oot_immersive_camera.txt)."
-                 : "Keeps your settings for the next start (oot_immersive_camera.txt). Nothing to save right now.");
-    ImGui::SameLine();
-    }
-    {
-        char lab[48], id[16];
-        snprintf(lab, sizeof lab, "Reset %s", TAB[tab]); snprintf(id, sizeof id, "rtab%d", tab);
+    if (!g_askAll) {
+        char lab[48], q[56];
+        snprintf(lab, sizeof lab, "Reset %s", TAB[tab]); snprintf(q, sizeof q, "%s?", lab);
         bool none = tab == T_PRESETS;
         if (none) ImGui::BeginDisabled();
-        if (ConfirmButton(lab, id)) {
+        if (hsk::Confirm(lab, q, &g_askTab, "Yes",
+                         tab == T_ACT ? "Removes the own settings of every action group, action and animation, both Links, both camera modes. Save afterwards to keep it."  // 1.12.80 (menu v2)
+                         : tab <= T_LINK || tab == T_CTRL ? "This tab's settings back to default, its Advanced rows too. Save afterwards to keep it."
+                         : "This tab's settings back to default. Save afterwards to keep it.")) {
             switch (tab) {
                 case T_START: ResetStart(); break;
                 case T_CAM: ResetCamera(); break;
@@ -3168,32 +3156,21 @@ void FpMenuPage() {
                 case T_DEBUG: ResetDebug(); break;
             }
         }
-        HelpC(tab == T_ACT ? "Removes the own settings of every action group, action and animation, both Links, both camera modes. Save afterwards to keep it."  // 1.12.80 (menu v2)
-                           : tab <= T_LINK || tab == T_CTRL ? "This tab's settings back to default, its Advanced rows too. Save afterwards to keep it."
-                           : "This tab's settings back to default. Save afterwards to keep it.");
         if (none) ImGui::EndDisabled();
     }
-    ImGui::SameLine();
-    if (ConfirmButton("Reset all", "rall", "Every setting back to default?")) { ResetStart(); ResetCamera(); ResetLink(); ResetCtrl(); ResetRc(); DefaultSettings(); DefaultPoses(); g_pinN = 0; }
-    HelpC("Everything back to default. Save afterwards to keep it.");
-    // 1.12.113 (user: more responsive): a tick that no longer fits goes to the next line
-    auto fits = [&rows](const char* lab) {
-        const ImGuiStyle& sy = ImGui::GetStyle();
-        float w = ImGui::GetFrameHeight() + sy.ItemInnerSpacing.x + ImGui::CalcTextSize(lab).x + sy.ItemSpacing.x;
-        ImGui::SameLine();
-        if (ImGui::GetContentRegionAvail().x < w) { ImGui::NewLine(); rows++; }
-    };
-    fits("Advanced");
-    ImGui::Checkbox("Advanced", &g_menuAdv);  // R4 (menu v3 rule 2)
-    Help("Shows the expert rows on Start, Camera, Link and Controls. Saved.");
-    fits("Debug tab");
-    ImGui::Checkbox("Debug tab", &g_menuDebug);
-    Help("Shows the Debug tab (test tools). Saved.");
-    footRows = rows;
+    if (!g_askTab) {
+        if (!g_askAll) hsk::SameLineIfFits(hsk::ButtonW("Reset all"));
+        if (hsk::Confirm("Reset all", "Every setting back to default?", &g_askAll, "Yes", "Everything back to default. Save afterwards to keep it.")) {
+            ResetStart(); ResetCamera(); ResetLink(); ResetCtrl(); ResetRc(); DefaultSettings(); DefaultPoses(); g_pinN = 0;
+        }
+    }
+    hsk::SameLineIfFits(hsk::TickW("Advanced"));
+    hsk::Tick("Advanced", &g_menuAdv, "Shows the expert rows on Start, Camera, Link and Controls. Saved.");  // R4 (menu v3 rule 2)
+    hsk::SameLineIfFits(hsk::TickW("Debug tab"));
+    hsk::Tick("Debug tab", &g_menuDebug, "Shows the Debug tab (test tools). Saved.");
     ImGui::Separator();
-    ImGui::BeginChild("help", ImVec2(0, helpH), ImGuiChildFlags_None, ImGuiWindowFlags_NoNav);
-    ImGui::TextWrapped("%s", g_help ? g_help : "Point at a setting to see what it does.");
-    ImGui::EndChild();
+    hsk::HelpBox(g_help);
+    if (bodyEnd >= 0) footH = ImGui::GetCursorScreenPos().y - st.ItemSpacing.y - bodyEnd;
 }
 // 1.10.63: crosshair dot (Crosshair Always): first person fully in, not aiming (the game draws its own then)
 // 1.10.67 (user: the dot stayed while reading in the church): also hidden while talking / reading / events, Z-target,

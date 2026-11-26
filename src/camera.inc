@@ -418,3 +418,58 @@ bool Eye(float eye[3]) {
                     rel[0], rel[1], rel[2], s.rel[0], s.rel[1], s.rel[2]);
     return true;
 }
+
+// (user 2026-11-25: the third person camera on the horse its own; menu Camera > Third person camera > On horse) with
+// "Own values on horseback" (tpHorse; per Link by the settings slots) the camera behind him takes the horse's distance,
+// height, side, tilt and lag while he rides (s.riding, RideStep: a Horse* body state; mounting, getting off and falling
+// off are not). Getting on and off glides between the two sets as the glide out to the camera behind him does (View
+// "Glide back out" seconds, third person's start / end softness; turned around midway it keeps its place: GlideInv).
+// Off (the default), or on the ground: the ground's values exactly, as before. The camera behind him reads its values
+// here (TpUse: view.inc ViewEye / TpWall, core_look.inc CoreSyncOut); the zoom moves the distance in use (TpZoomDist)
+enum { TH_LAG = TA_N };  // TpUse's index of the camera lag (one field for both Links, no TPAGE pair)
+float Tune::* const TPH[TA_N][2] = {{&Tune::tpDistHY, &Tune::tpDistH}, {&Tune::tpHeightHY, &Tune::tpHeightH},
+    {&Tune::tpSideHY, &Tune::tpSideH}, {&Tune::tpTiltHY, &Tune::tpTiltH}};
+struct HorseGlide { float lin, w; bool want; u64 tick; } g_hg;  // linear progress (1 = the horse's), its share, toward, last call
+bool HorseOwn() { return s.riding && g_tune.tpHorse != 0; }
+// the horse values' share now (0 = the ground's, 1 = the horse's). Every call moves the glide on by the time since the
+// last one (several calls in one view add up to that view's time), at most 0.1 s per call as the other glides
+float HorseW() {
+    u64 now = Ticks();
+    float dt = g_hg.tick ? fminf(static_cast<float>(now - g_hg.tick) / static_cast<float>(TickFreq()), 0.1f) : 0.f;
+    g_hg.tick = now;
+    bool want = HorseOwn();
+    float t = g_view.swOut, gS = g_tune.t3GlideStart, gE = g_tune.t3GlideEnd;
+    if (want != g_hg.want) {
+        if (g_hg.lin > 0 && g_hg.lin < 1) g_hg.lin = want ? GlideInv(g_hg.w, gS, gE) : 1 - GlideInv(1 - g_hg.w, gS, gE);
+        if (g_tune.log != 0) FP_LOG("[oot_first_person] horse camera %s: glide %.2f s from %.2f", want ? "in" : "out", t, g_hg.w);
+        g_hg.want = want;
+    }
+    if (t <= 0) g_hg.lin = want ? 1.f : 0.f;
+    else g_hg.lin = fminf(fmaxf(g_hg.lin + (want ? dt : -dt) / t, 0.f), 1.f);
+    float e = Glide(want ? g_hg.lin : 1 - g_hg.lin, gS, gE);
+    g_hg.w = g_hg.lin <= 0 ? 0.f : g_hg.lin >= 1 ? 1.f : want ? e : 1 - e;  // the ends exact (0: the ground's values as they are)
+    return g_hg.w;
+}
+// the value in use of the camera behind him: f = TA_DIST .. TA_TILT (the playing Link's, as TpA) or TH_LAG
+float TpUse(int f) {
+    float g = f < TA_N ? TpA(f) : g_tune.tpLag, w = HorseW();
+    if (w <= 0) return g;
+    float h = f < TA_N ? g_tune.*TPH[f][g_age == AGE_YOUNG ? 0 : 1] : g_tune.tpLagH;
+    return w >= 1 ? h : g + (h - g) * w;
+}
+// the distance the zoom moves: the horse's while he rides with its own values, else the ground's (as before)
+float& TpZoomDist() { return HorseOwn() ? g_tune.*TPH[TA_DIST][g_age == AGE_YOUNG ? 0 : 1] : TpA(TA_DIST); }
+#ifdef HOOKSHOT
+// offline check of the above (no game: a test program loads the DLL, reads a settings file with HsfpSettingsRoundTrip,
+// then steps): riding / own values / young Link set as given, one step; out[15]: the 5 values in use (TA_DIST ..
+// TA_TILT, TH_LAG), the ground's 5, the horse's 5. Returns the horse values' share
+extern "C" __declspec(dllexport) float HsfpHorseStep(int riding, int own, int young, float* out) {
+    s.riding = riding != 0; g_tune.tpHorse = own ? 1.f : 0.f; g_age = young ? AGE_YOUNG : AGE_ADULT;
+    for (int f = 0; f <= TH_LAG; f++) {
+        out[f] = TpUse(f);
+        out[5 + f] = f < TA_N ? TpA(f) : g_tune.tpLag;
+        out[10 + f] = f < TA_N ? g_tune.*TPH[f][young ? 0 : 1] : g_tune.tpLagH;
+    }
+    return g_hg.w;
+}
+#endif
