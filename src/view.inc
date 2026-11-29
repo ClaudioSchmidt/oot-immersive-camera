@@ -175,11 +175,16 @@ void OnPlayerCam(uintptr_t p) {
             *P<float>(p + 0x1a4) = s.outY; *P<float>(p + 0x18c) = fminf(fmaxf(s.outP, lo), hi);
         } else s.outOk = false;
     }
-    if (GcDistOn() && g_tune.gcDist >= 1) *P<float>(p + 0x1c4) = g_tune.gcDist;  // 1.12.169: zoom in Original Style / Default Game Camera
+    // 1.12.177 (user rec 1 2026-11-28 22:27: R3 in Original style with Distance 2.71: the camera dipped to 1.6 m twice,
+    // a boing): the game's re-center / Z-target blend from the distance they find, so ours written into them made the
+    // dip. Written only while it follows (state 3 / 4) and only to move it out; closer than its own is GcView's pull-in
+    // (the drawn view only), whatever the game camera does
+    const bool gcDistW = g_tune.gcDist >= 1 && (Rd<u32>(p + 0x204) == 3 || Rd<u32>(p + 0x204) == 4) && g_tune.gcDist > Rd<float>(p + 0x1c4);
+    if (GcDistOn() && gcDistW) *P<float>(p + 0x1c4) = g_tune.gcDist;  // 1.12.169: zoom in Original Style / Default Game Camera
     if (GcOn()) {  // 1.12.90: the game's camera in third person, the walk follow's yaw (GcLook) on top of its own
         // 1.12.94: the follow's yaw is added in hs_rt's mouse camera hook (HsGcTurnTake), after the port's own write:
         // here at its update's start it was overwritten (rec 2 20:36: 3 deg per view asked, 0.1 deg per 0.1 s got)
-        if (g_tune.gcDist >= 1) *P<float>(p + 0x1c4) = g_tune.gcDist;  // 1.12.91 zoom; 1.12.97 View tab Distance
+        if (gcDistW) *P<float>(p + 0x1c4) = g_tune.gcDist;  // 1.12.91 zoom; 1.12.97 View tab Distance; 1.12.177 see gcDistW
         return;
     }
     g_gcTurn = 0;
@@ -375,7 +380,7 @@ void OnView(uintptr_t mgr, uintptr_t view) {
     bool swBtn = false;  // 1.12.80 (OG glide): the button turned first person on / off in this view (switch log)
     {   // 1.10.61 (phase 9 step 3): first person / menu by their bindings (g_bind); while open the pads go to the menu, not to us
         int kf = __atomic_exchange_n(&g_keyFire, 0, __ATOMIC_ACQ_REL);  // PC keys (Triforce window thread)
-        bool fpFire = (kf >> B_FP) & 1, walkFire = (kf >> B_WALK) & 1, sprintFire = (kf >> B_SPRINT) & 1;
+        bool fpFire = (kf >> B_FP) & 1, walkFire = (kf >> B_WALK) & 1, sprintFire = (kf >> B_SPRINT) & 1, rcFire = (kf >> B_RECENTER) & 1;
         if (g_capBind >= 0) {  // the menu records a binding: the pads drive nothing else meanwhile
             u64 b = pad.buttons & 0xffff;
             if (!g_capArmed) { if (!b) g_capArmed = true; }       // wait until everything is let go
@@ -401,20 +406,29 @@ void OnView(uintptr_t mgr, uintptr_t view) {
                 if (!zm || (pad.buttons & zm) != zm || !zv) g_zoomStick = false;
                 else if (!g_zoomStick) { g_zoomStick = true; if (g_tune.log != 0) FP_LOG("[oot_first_person] zoom: held"); }
                 if (g_zoomStick) {
-                    if (fabsf(pad.ry) > 0.2f || fabsf(pad.rx) > 0.2f) { g_bindRun[B_FP].fired = true; g_bindRun[B_MENU].cancel = true; g_bindRun[B_MENU].tapTick = 0; }
+                    if (fabsf(pad.ry) > 0.2f || fabsf(pad.rx) > 0.2f) { g_bindRun[B_FP].fired = true; g_bindRun[B_MENU].cancel = true; g_bindRun[B_MENU].tapTick = 0; g_bindRun[B_RECENTER].cancel = true; }
                     g_zoomRy = pad.ry; pad.rx = pad.ry = 0;  // the camera doesn't turn while R3 zooms
                 }
             }
-            if (BindStep(B_MENU, pad.buttons)) MenuToggle();
-            if (MenuTakesPad()) { MenuPad(pad.buttons, pad.lx, pad.ly); pad = Pad{}; }
-            if (BindStep(B_FP, pad.buttons)) { fpFire = true; g_bindRun[B_MENU].cancel = true; }  // as before: not while the menu takes the pads (1.12.89: a hold is no double tap)
+            if (BindStep(B_MENU, pad.buttons)) { MenuToggle(); g_bindRun[B_RECENTER].cancel = true; }
+            if (MenuTakesPad()) { MenuPad(pad.buttons, pad.lx, pad.ly); pad = Pad{}; g_bindRun[B_RECENTER].cancel = true; }
+            if (BindStep(B_FP, pad.buttons)) { fpFire = true; g_bindRun[B_MENU].cancel = true; g_bindRun[B_RECENTER].cancel = true; }  // as before: not while the menu takes the pads (1.12.89: a hold is no double tap)
             if (g_bind[B_WALK].trig != TR_HOLD && BindStep(B_WALK, pad.buttons)) walkFire = true;
             if (g_bind[B_SPRINT].trig != TR_HOLD && BindStep(B_SPRINT, pad.buttons)) sprintFire = true;  // 1.12.113
+            if (RcStep(pad.buttons)) rcFire = true;  // 1.12.175
+        }
+        // 1.12.177 (user rec 2 22:38): with our view on, the game's re-center only moved its hidden camera (the sync wrote
+        // our yaw back the next update): our own re-center toward his facing instead (CoreFree, the "after" lines' glide);
+        // in Guard / Target / talk the view is anchored on him already: nothing to do. Our view off: the game's (R3 sent)
+        if (rcFire) {
+            if (!s.on) { RcSend(); FP_LOG("[oot_first_person] re-center: the game's camera (R3 sent)"); }
+            else if (g_cl.ok && CoreWorld(g_cl.src, g_core.mode)) { s.rcBtn = true; FP_LOG("[oot_first_person] re-center: ours, toward his facing"); }
+            else FP_LOG("[oot_first_person] re-center: not now (the view follows him already in this mode)");
         }
         MenuFrame();  // 1.12.117: Switch: the menu's frame (its input, ImGui, the painter); Hookshot draws at present
         // 1.10.55: the mouse working the menu (the port feeds it into the pad): its moves / clicks don't reach us either
         int mb = MenuMouseBlock();
-        if (mb & 2) pad.buttons &= g_bind[B_FP].mask | g_bind[B_MENU].mask | g_bind[B_WALK].mask | g_bind[B_SPRINT].mask | g_bind[B_ZOOM].mask;
+        if (mb & 2) pad.buttons &= g_bind[B_FP].mask | g_bind[B_MENU].mask | g_bind[B_WALK].mask | g_bind[B_SPRINT].mask | g_bind[B_ZOOM].mask | g_bind[B_RECENTER].mask;
         // 1.12.147: every View: the button switches first person on / off (s.toggled, kept by the state file; Immersive
         // Camera: first person <-> the camera behind him; was s.toggled there, not kept)
         if (fpFire) { s.toggled = !s.toggled; swBtn = true; FP_LOG("[oot_first_person] button: %s", s.toggled ? "on" : "off"); }
@@ -496,6 +510,7 @@ void OnView(uintptr_t mgr, uintptr_t view) {
     float dt = s.blendTick ? fminf(static_cast<float>(now - s.blendTick) / static_cast<float>(TickFreq()), 0.1f) : 0.f;
     s.blendTick = now;
     bool live = s.on && s.stale <= STALE_LIMIT;
+    if (!s.on && !GcOn()) AimLoopEnd(now);  // 1.12.176: the mouse aim loop ends with first person (AimLook only runs while live; GcLook runs its own)
     float swT = live ? g_view.swIn : g_view.swOut;
     // glides: the General tab's softness over the switch's own direction (start = where it leaves, end = where it arrives).
     // Turned around midway: the time share is moved so the blend stays where it is (GlideInv; the curve is not symmetric)

@@ -89,11 +89,14 @@ ztarget_pitch_offset = 10
 # walk pressed during a sprint ends it and walks at walk_speed
 # zoom: the camera distance, its buttons held + the right stick up / down (buttons may be none; trigger and pc_key
 # unused); seconds: the stick pushed in that long at the shortest distance goes to first person
+# recenter: sends the game its own camera re-center (R3); tap = on release, held at most seconds, not when another
+# binding or the zoom used that press (buttons may be none)
 first_person = R3 hold 0.8 0
 menu = R3 double 0.35 36
 walk = none hold 0.35 0
 sprint = none tap 0.35 0
 zoom = none hold 0.5 0
+recenter = R3 tap 0.3 0
 
 [view]
 # both ages. mode: immersive (through his eyes or the mod's camera behind him: the button / zoom switch) /

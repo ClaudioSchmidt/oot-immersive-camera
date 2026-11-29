@@ -16,6 +16,7 @@ bool HsZoomStick();
 int HsInvert();            // 1.12.166: bit 0 = invert left / right, bit 1 = up / down (right stick and mouse)
 bool HsGcFovOn();          // 1.12.99: the port's field of view scaling stays off (our value in the camera's projection)
 u64 HsGameButtonMask();    // 1.12.96: buttons the game doesn't get (R3 while the mod uses it)
+u64 HsGameButtonAdd();     // 1.12.175: buttons the game gets from the mod (R3: the re-center binding)
 float HsGcTurnTake();      // 1.12.94: deg, the walk follow's turn for the game's camera (hs_rt's mouse camera hook)        // 1.12.91: R3 zooms now (hs_rt's npad hook gives the game a resting right stick)
 inline int MouseWheel() { return HsWheelTake(); }
 u64 HsMouseCamTick();      // 1.12.90 (hs_rt.cpp): tick the mouse last turned the game's camera (first person off)

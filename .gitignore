@@ -3,4 +3,4 @@ out/
 __pycache__/
 vendor/
 fadescan.pkl
-release/*.zip
+release/**/*.zip

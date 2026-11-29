@@ -141,9 +141,12 @@ def other_mods(out):
 
 
 def check_tools():
-    if importlib.util.find_spec('zstandard') is None:
-        raise Stop('The Python package "zstandard" is missing. Install it with this one line, then run again:\n'
-                   f'    "{sys.executable}" -m pip install zstandard')
+    # Python 3.14+ has zstd built in (compression.zstd); older ones need the package "zstandard"
+    if importlib.util.find_spec('zstandard') is None and sys.version_info < (3, 14):
+        raise Stop(f'Python {sys.version_info[0]}.{sys.version_info[1]} needs the package "zstandard". Either install\n'
+                   'Python 3.14 or newer from https://www.python.org/downloads/ (no package needed), or run this\n'
+                   'one line in PowerShell, then run again:\n'
+                   f'    & "{sys.executable}" -m pip install zstandard')
     for f in ('head_split.py', 'head_split_known.json', 'hsfmt.py', 'byml_rw.py'):
         if not os.path.isfile(os.path.join(HERE, f)):
             raise Stop(f'The patcher file {f} is missing from {HERE}. Unpack the whole mod zip again.')

@@ -159,7 +159,19 @@ void OnActor(uintptr_t actor) {
         bool rangedHand = IsPre(up1, "Pose_Bow") || IsPre(up1, "Pose_Sling") || IsPre(up1, "Pose_Hook") || IsPre(up1, "Pose_Boomerang") ||
                           IsPre(up1, "Bow_Attack") || IsPre(up1, "Sling_Attack") || IsPre(up1, "Hook_Aim") || IsPre(up1, "Hook_Shoot") ||
                           IsPre(up1, "Boomerang_St") || IsPre(up1, "Boomerang_Charge") || IsPre(up1, "Boomerang_Throw");
-        if (g_tune.aimLock != 0 && IsPre(as, "LockOn") && !s.zl && rangedHand) rgNow = true;
+        // 1.12.176 (user, Longshot nightly rec 1 21:08: shot, aim let go, first person stayed 3.3 s until LockOnWait ->
+        // Wait): after the shot the game holds LockOnWait with Pose_Bow_Caution in his hand, the item lowered. A fire clip
+        // (Bow / Sling _Shoot, Hook_Shoot / Hook_Catch, Boomerang_Throw) marks the aim done; an aim clip again (Load /
+        // Charge / Hook_Aim / Boomerang_St / _Charge) or leaving LockOn* starts it anew. Done + a Pose_* clip = no aim
+        if (IsPre(up1, "Bow_Attack_Shoot") || IsPre(up1, "Sling_Attack_Shoot") || IsPre(up1, "Hook_Shoot") || IsPre(up1, "Hook_Catch") ||
+            IsPre(up1, "Boomerang_Throw")) {
+            if (!s.aimFired && g_tune.log != 0) FP_LOG("[oot_first_person] aim fired: %s as %s", up1, as ? as : "-");
+            s.aimFired = true;
+        } else if (IsPre(up1, "Bow_Attack") || IsPre(up1, "Sling_Attack") || IsPre(up1, "Hook_Aim") || IsPre(up1, "Boomerang_St") ||
+                   IsPre(up1, "Boomerang_Charge") || !IsPre(as, "LockOn"))
+            s.aimFired = false;
+        bool afterShot = s.aimFired && IsPre(up1, "Pose_");
+        if (g_tune.aimLock != 0 && IsPre(as, "LockOn") && !s.zl && rangedHand && !afterShot) rgNow = true;
         // 1.12.49 (user: Fall_SideStep / Land_LockOn: the slingshot not where configured until BowCharge): the aim clip
         // plays in his hand during the side step / jump / landing before any aim state; its item applies from there
         // (1.12.66's "a slot-1 clip gap in a hop keeps the item" removed 1.12.107: off in use, not needed since 1.12.72)
@@ -179,7 +191,10 @@ void OnActor(uintptr_t actor) {
         s.airAim = rangedHand && !s.zl && s.clipItem >= 0 && hopNow;
         bool wasAim = s.ranged || s.aimAir;
         if (rgNow) s.ranged = true;
-        else if (!IsPre(as, "LockOn")) s.ranged = false;
+        else if (!IsPre(as, "LockOn") || afterShot) {
+            if (s.ranged && afterShot && g_tune.log != 0) FP_LOG("[oot_first_person] aim end: after the shot (%s as %s)", up1, as ? as : "-");
+            s.ranged = false;
+        }
         // 1.10.64 (user: jumping while aiming he keeps the item up; the mode switch must not drop to third person):
         // Jump / Fall / Land straight out of an aim keep the aim switch (a roll ends the aim)
         s.aimAir = !s.ranged && wasAim && (IsAs(as, "Jump") || IsAs(as, "Fall") || IsAs(as, "Land"));
@@ -434,10 +449,17 @@ void OnActor(uintptr_t actor) {
     // 1.12.128 (user: standing with Steady + some head motion, his body stayed put where the neck stops): also under head
     // motion added in basic movement (AddWalk), as the walking body turn since 1.12.126
     if (s.moving || (s.special && !AddWalk()) || s.zl || !FeatOn(FT_BODY)) return;  // menu v2 step 7: Body follows look
+    // 1.12.185 (user, Triforce rec 1 2026-11-29: stopping a backward walk his body flicked ~110 deg to the side): right
+    // after a walk (wasMoving, or the drawn body still settling onto his facing) the settle above owns his facing; the
+    // hard clamp of 1.12.180 saw him ~180 deg off the look (walking backwards) and turned facing and drawn body at once
+    if (s.wasMoving || s.settle) return;
     float d = Wrap(s.look - f), lim = g_tune.headYaw * PI / 180, step = 0;  // past the neck's reach
     if (d > lim) step = d - lim;
     else if (d < -lim) step = d + lim;
-    float rate = g_tune.bodyRate * PI / 180;
-    step = fminf(fmaxf(step, -rate), rate);
-    if (fabsf(step) >= 0.002f) SetFacing(actor, f + step);
+    // 1.12.180 (user: turning the view fast, the body lagged and he saw past his own shoulder): a hard clamp to the
+    // neck's reach, no bodyRate cap; the drawn body takes the same step (RootTurn's revEase ease would lag behind it)
+    if (fabsf(step) >= 0.002f) {
+        SetFacing(actor, f + step);
+        if (s.drawOk) s.drawYaw = Wrap(s.drawYaw + step);
+    }
 }

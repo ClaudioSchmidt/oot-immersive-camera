@@ -1,4 +1,4 @@
-Immersive Camera 0.11.0 - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
+Immersive Camera 0.11.2 - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
 Needs HSML 2.1 on every platform (PC ports Hookshot, Longshot, Triforce, ReLink; Switch / emulator): https://gamebanana.com/mods/741559
 Switch / emulator: install HSML once and enable it in the emulator's Add-Ons.
 
@@ -19,6 +19,7 @@ R3 twice or Insert (PC) ......... menu (HSML's shared menu)
 Hold R3 0.8 s ................... camera mode: first person on / off
 Hold R3 + right stick, wheel .... camera distance (all the way in = first person)
 L3 or Ctrl (PC) ................. sprint
+Tap R3 .......................... re-center the game's camera behind him
 Shift twice (PC) ................ walk: 6 %, again 70 %, again off
 On horseback the third person camera can have its own values: menu, Camera tab, Third person camera, On horse.
 

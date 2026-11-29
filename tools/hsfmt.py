@@ -1,28 +1,50 @@
 """File formats used by the head patcher (copy of oot-mod-compat/fmt.py, kept self-contained): zstd (with the game's dictionaries), SARC, MSBT, RESTBL."""
 import struct, zlib
-import zstandard
+# zstd: the "zstandard" package when installed, else Python 3.14+'s own compression.zstd (zstandard has no wheel for
+# every new Python; building it needs a C compiler)
+try:
+    import zstandard
+except ImportError:
+    zstandard = None
+    try:
+        from compression import zstd as _zstd
+    except ImportError:
+        _zstd = None
+
+
+def zstd_available():
+    return zstandard is not None or _zstd is not None
 
 
 # ---------- zstd ----------
 class Zs:
     def __init__(self, zsdic_pack_path):
-        raw = zstandard.ZstdDecompressor().decompress(open(zsdic_pack_path, 'rb').read(), max_output_size=1 << 26)
+        raw = open(zsdic_pack_path, 'rb').read()
+        raw = zstandard.ZstdDecompressor().decompress(raw, max_output_size=1 << 26) if zstandard else _zstd.decompress(raw)
         self.dicts = {}
         for data in sarc_read(raw)[0].values():
-            d = zstandard.ZstdCompressionDict(data)
-            self.dicts[d.dict_id()] = d
-
-    def dec(self, data):
-        i = zstandard.get_frame_parameters(data).dict_id
-        z = zstandard.ZstdDecompressor(dict_data=self.dicts[i]) if i else zstandard.ZstdDecompressor()
-        return z.decompress(data, max_output_size=1 << 28)
+            if zstandard:
+                d = zstandard.ZstdCompressionDict(data)
+                self.dicts[d.dict_id()] = d
+            else:
+                d = _zstd.ZstdDict(data)
+                self.dicts[d.dict_id] = d
 
     def dict_id(self, data):
-        return zstandard.get_frame_parameters(data).dict_id
+        return zstandard.get_frame_parameters(data).dict_id if zstandard else _zstd.get_frame_info(data).dictionary_id
+
+    def dec(self, data):
+        i = self.dict_id(data)
+        if zstandard:
+            z = zstandard.ZstdDecompressor(dict_data=self.dicts[i]) if i else zstandard.ZstdDecompressor()
+            return z.decompress(data, max_output_size=1 << 28)
+        return _zstd.decompress(data, zstd_dict=self.dicts[i] if i else None)
 
     def enc(self, data, dict_id):
-        z = zstandard.ZstdCompressor(level=19, dict_data=self.dicts[dict_id]) if dict_id else zstandard.ZstdCompressor(level=19)
-        return z.compress(data)
+        if zstandard:
+            z = zstandard.ZstdCompressor(level=19, dict_data=self.dicts[dict_id]) if dict_id else zstandard.ZstdCompressor(level=19)
+            return z.compress(data)
+        return _zstd.compress(data, level=19, zstd_dict=self.dicts[dict_id] if dict_id else None)
 
 
 # ---------- SARC ----------

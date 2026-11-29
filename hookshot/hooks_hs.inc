@@ -163,12 +163,8 @@ int HsInvert() { return LookInvert(); }  // 1.12.166 (input.inc)
 bool HsGcFovOn() { return GcOn() && g_tune.gcFov >= 40; }  // 1.12.99: the game's camera with its own field of view
 // 1.12.96 (user): R3 belongs to the mod (first person / menu / walk binding, or the zoom in View Third person): the game
 // doesn't get it (its camera re-center)
-u64 HsGameButtonMask() {
-    constexpr u64 r3 = 1ull << 5;
-    // 1.12.128: the zoom has its own binding (was: always R3 in View Third person)
-    bool ours = (g_bind[B_FP].mask | g_bind[B_MENU].mask | g_bind[B_WALK].mask | g_bind[B_ZOOM].mask) & r3;
-    return ours ? r3 : 0;
-}
+u64 HsGameButtonMask() { return R3Ours(); }  // 1.12.128: the zoom has its own binding; 1.12.175: + re-center (main.cpp)
+u64 HsGameButtonAdd() { return RcBits(); }   // 1.12.175: the re-center binding's R3 for the game
 float HsGcTurnTake() {  // 1.12.94: deg (+ = left), the walk follow's yaw for the game's camera since the last call
     float t = GcOn() ? g_gcTurn : 0.f;
     g_gcTurn = 0;

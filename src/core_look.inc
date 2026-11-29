@@ -214,6 +214,15 @@ void CoreFree(const Pad& pad, u64 now, bool manual, float since, bool follow) {
             if (e.again == 0 && fabsf(Wrap(f - c.uY)) < 0.02f && (e.level <= 0 || fabsf(tp - c.uP) < 0.02f)) s.afterEnt = false;
         } else if (e.start == 0 && e.again == 0) s.afterEnt = false;
     }
+    // 1.12.177: the re-center button with our view on (view.inc rcFire): toward his facing and pitchHome on the
+    // entries' default line (RC_EDEF: 120 deg/s, the General tab's softness); you looking ends it
+    if (s.rcBtn) {
+        if (manual) s.rcBtn = false;
+        else if (!c.rcRan) {
+            CoreRcStep(f, tp, RC_EDEF, "by the button");
+            if (fabsf(Wrap(f - c.uY)) < 0.02f && fabsf(tp - c.uP) < 0.02f) s.rcBtn = false;
+        }
+    }
 }
 
 // the fade (yaw, pitch, roll) glides to 0 over fT s on the glide curve (glides; was critically damped): softness fS / fE
@@ -287,6 +296,7 @@ void CoreLook(float* mat, const Pad& pad, float mouseY, float mouseP, float game
     CoreAnchor(src, mode, gameYaw, gameP, ay, ap);
     if (key != c.key && c.key != 255 && (c.key ^ key) == 8 && (c.key & 8)) c.key = key;  // the window's end, same mode
     if (key != c.key) {  // mode change: the view stays where it is
+        c.qfOn = false;  // 1.12.178: what is left of a Look back rotation is in the view shown (qBase), taken from there
         modeChg = c.key != 255 && src != CS_AIM && !lockAim; prevSrc = c.key == 255 ? -1 : c.src;  // 1.12.139: a velocity carry is due (not the first view, not an aim entry)
         int psrc = c.key == 255 ? -1 : c.src, pmode = c.key == 255 ? CM_FREE : c.key % 8;
         const CoreSet& ps = c.set;
@@ -300,6 +310,7 @@ void CoreLook(float* mat, const Pad& pad, float mouseY, float mouseP, float game
             c.prevAnch = psrc != CS_AIM && !CoreWorld(psrc, pmode); c.prevOk = true;
         }
         bool back = false;
+        if (psrc == CS_HEAD && g_tune.log != 0) FP_LOG("[oot_first_person] glued: his turn kept out %.0f deg as %s", c.hSteer * 180 / PI, s.asName ? s.asName : "-");
         if (src == CS_HEAD) {
             c.hFaceLast = LinkFace(); c.hSteer = 0;  // 1.12.115 / 1.12.123
             float ic[4], r[4]; QConj(s.qHead, ic); QMul(ic, c.qBase, r); EulerOf(r, e);
@@ -340,6 +351,19 @@ void CoreLook(float* mat, const Pad& pad, float mouseY, float mouseP, float game
                     c.uY = Wrap(ty - ay); c.uP = c.prevP - ap;
                 }
                 c.f[0] = Wrap(vy - ay - c.uY); c.f[1] = vp - ap - c.uP; c.f[2] = e[2]; c.fEl[0] = c.fEl[1] = c.fEl[2] = -1; c.fT = ps.out; c.fS = ps.gS; c.fE = ps.gE;
+                // 1.12.178 (user rec 2026-11-28 22:58, backflip: the view came back in a sideways arc): the glide back as one
+                // rotation instead of yaw / pitch / roll each on its own (yaw -115 / pitch -67 / roll 176 at the flip's cut
+                // swept 174 deg sideways, the last 59 deg after the pitch was level). From the look's target to the view
+                // shown, view-local (the anchor may move meanwhile), slerped out
+                if (src != CS_ADD) {
+                    float et[3] = {Wrap(ay + c.uY + PI), fminf(fmaxf(ap + c.uP, -1.45f), 1.45f), 0}, qt[4], it[4];
+                    QEuler(et, qt); QConj(qt, it); QMul(it, c.qBase, c.qf);
+                    if (c.qf[3] < 0) for (int i = 0; i < 4; i++) c.qf[i] = -c.qf[i];
+                    c.qfAng = 2 * acosf(fminf(c.qf[3], 1.f));
+                    c.f[0] = c.f[1] = c.f[2] = 0;
+                    c.qfOn = c.qfAng > 1e-4f; c.qfLeft = 1; c.qfEl = 0; c.qfT = ps.out; c.qfS = ps.gS; c.qfE = ps.gE;
+                    if (g_tune.log != 0) FP_LOG("[oot_first_person] core look back as one rotation: %.1f deg over %.2f s", c.qfAng * 180 / PI, c.qfT);
+                }
             } else if (pHead || psrc < 0) {  // keep where the head looked / first view: the view stays, no fade
                 c.uY = Wrap(vy - ay); c.uP = vp - ap;
                 c.f[0] = c.f[1] = 0; c.f[2] = e[2]; c.fEl[0] = c.fEl[1] = c.fEl[2] = -1; c.fT = pHead ? ps.out : 0.3f;
@@ -480,6 +504,7 @@ void CoreLook(float* mat, const Pad& pad, float mouseY, float mouseP, float game
     // 1.12.129 (user: Steady + some head motion in Stand, walk, run had no walking re-center): head motion added in basic
     // movement (AddWalk) gets the walk follow and the pending re-centers (after aiming / getting up / an action) as Steady
     bool addWalk = src == CS_ADD && AddWalk();
+    if (!(world && (src == CS_LOOK || addWalk))) s.rcBtn = false;  // 1.12.177: a button re-center ends with its mode
     if (world && (src == CS_LOOK || addWalk)) CoreFree(pad, now, manual, since, ((s.moving && !s.held) || s.rideMove) && !s.zl && (!s.special || addWalk) && mode != CM_AIM && FeatOn(FT_RC));
     else { s.walkRc = false; s.turnVel = s.pitchVel = 0; g_ride = {0, 0, 0, 0, false}; }
     if (!c.rcRan) c.rcV = 0;
@@ -498,13 +523,31 @@ void CoreLook(float* mat, const Pad& pad, float mouseY, float mouseP, float game
         float fNow = LinkFace(), fStep = Wrap(fNow - c.hFaceLast);
         c.hFaceLast = fNow;
         int hg = s.spRule >= 0 ? HF_NAMES[s.spRule].group : -1;
-        if (s.moving && !s.held && hg != HF_CLIMB && hg != HF_LADDER) c.hSteer = Wrap(c.hSteer + fStep);
+        // 1.12.179 (user rec 23:13, ragdolled: the view twisted on his head): only while you steer him (stick out), never a
+        // ragdoll or its get-up: the physics' jumps of his facing (up to 38 deg per update) with his drift speed (s.moving)
+        // added up here and were taken out as a yaw in the head's frame
+        if (s.moving && !s.held && s.ls > g_tune.moveDead && !RagdollOrGetUp(s.asName) && hg != HF_CLIMB && hg != HF_LADDER)
+            c.hSteer = Wrap(c.hSteer + fStep);
         float e[3] = {Wrap(oy - c.hSteer), op, orl}, qo[4];
         QEuler(e, qo); QMul(s.qHead, qo, q);
     } else {
         float e[3] = {Wrap(c.aY + oy + PI), fminf(fmaxf(c.aP + op, -1.45f), 1.45f), orl}, qv[4];
         QEuler(e, qv);
         if (src == CS_ADD) QMul(s.qAddW, qv, q); else for (int i = 0; i < 4; i++) q[i] = qv[i];
+        if (c.qfOn) {  // 1.12.178: the Look back rotation, slerped out (at most rcCap per view)
+            c.qfEl += dt;
+            float left = 1 - GlideP(c.qfEl / fmaxf(c.qfT, 0.05f), c.qfS, c.qfE), cap = fmaxf(g_tune.rcCap, 0.1f) * PI / 180;
+            if ((c.qfLeft - left) * c.qfAng > cap) left = c.qfLeft - cap / c.qfAng;
+            c.qfLeft = fmaxf(left, 0.f);
+            if (c.qfLeft <= 1e-4f) c.qfOn = false;
+            else {
+                const float id[4] = {0, 0, 0, 1};
+                float qd[4], r[4];
+                QSlerp(id, c.qf, c.qfLeft, qd); QMul(q, qd, r);
+                for (int i = 0; i < 4; i++) q[i] = r[i];
+                GlideNote("look back", c.qfEl, 1 - c.qfLeft, 3);
+            }
+        }
     }
     if ((src == CS_HEAD || src == CS_ADD) && (set.tilt != 0 || set.turn != 0)) {  // the entry's tilt / turn, faded in with it
         float pr = GlideP(static_cast<float>(now - c.modeTick) / static_cast<float>(TickFreq()) / fmaxf(set.in, 0.01f), set.gS, set.gE);
@@ -616,6 +659,24 @@ void CoreSyncOut(uintptr_t p) {
     if (!c.ok) return;
     int src = c.src, mode = g_core.mode;
     float pt = fminf(fmaxf(-s.shownPitch * 180 / PI, fmaxf(g_tune.camPitchMin, -85.f)), 89.f);
+    // 1.12.177 (user rec 2 2026-11-28 22:38, R3 / ZL with our third person): the game's re-center (state 0) and Z-target
+    // (state 2) run their own blend from the values they find; our yaw / pitch / distance written into it every update
+    // collapsed its camera to 0.01 m (inside him: he faded out, the fog changed) and turned its re-center back at once.
+    // Any state but following (3 / 4): nothing written, the game camera is the game's. Back to following: the writes
+    // glide from where the game left it to ours over SYNC_RESUME s (as the switch in, syncP0 / Y0 / D0)
+    constexpr float SYNC_RESUME = 0.3f;
+    u32 st = Rd<u32>(p + 0x204);
+    u64 now = Ticks();
+    if (st != 3 && st != 4) {
+        if (!s.syncPaused && g_tune.log != 0) FP_LOG("[oot_first_person] sync paused: game camera state %u", st);
+        s.syncPaused = true;
+        return;
+    }
+    if (s.syncPaused) {
+        s.syncPaused = false; s.syncResT = now;
+        s.syncP0 = Rd<float>(p + 0x18c); s.syncY0 = Rd<float>(p + 0x1a4) * PI / 180; s.syncD0 = Rd<float>(p + 0x1c4);
+        if (g_tune.log != 0) FP_LOG("[oot_first_person] sync resumes from game camera pitch %.1f yaw %.1f dist %.2f", s.syncP0, s.syncY0 * 180 / PI, s.syncD0);
+    }
     // 1.12.115: glued (CS_HEAD) too: the game camera (his steering) on your look, not left to turn on its own
     bool yaw = (CoreWorld(src, mode) || (src == CS_HEAD && c.prevOk)) && !s.zl && !s.held, pitch = yaw || src == CS_HEAD || (src == CS_LOOK && mode == CM_GUARD);
     // 1.12.80 (OG glide): the switch in drew the game camera, then this sync moved it at once to the pitch floor
@@ -630,6 +691,11 @@ void CoreSyncOut(uintptr_t p) {
                    s.syncY0 * 180 / PI, s.syncD0, pt, g_tune.camDist);
     }
     float w = fminf(fmaxf(s.camW, 0.f), 1.f);
+    if (s.syncResT) {
+        float rw = static_cast<float>(now - s.syncResT) / static_cast<float>(TickFreq()) / SYNC_RESUME;
+        if (rw >= 1) s.syncResT = 0;
+        else w = fminf(w, GlideP(fmaxf(rw, 0.f), -1, -1));
+    }
     if (pitch) {
         *P<float>(p + 0x18c) = w >= 1 ? pt : s.syncP0 + (pt - s.syncP0) * w;
         // menu v2 step 8 (Stop at walls): in third person the game's camera is asked for our distance (TpWall reads how far it got)

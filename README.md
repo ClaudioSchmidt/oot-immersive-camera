@@ -5,7 +5,7 @@ bone, so the view follows his animations; his own body stays visible.
 
 | | |
 |---|---|
-| Version | 0.11.0 |
+| Version | 0.11.2 |
 | Game | OoT (Switch 2) 1.1.1, title 0400486024DEC000 (other builds: the mod stays off) |
 | Runs on | Windows and Linux (the PC ports Hookshot, Longshot, Triforce, ReLink), Switch / emulator |
 | Needs | [HSML](https://github.com/ClaudioSchmidt/hsml) 2.1 on every platform |
@@ -14,16 +14,18 @@ bone, so the view follows his animations; his own body stays visible.
 
 ## Tested
 
-Immersive Camera 0.11.0 with HSML 2.1.0, 2026-11-26. Linux: in WSL with a software renderer.
+Immersive Camera 0.11.0 with HSML 2.1.0, 2026-11-26; Hookshot v3.0.2 2026-11-27. Linux: in WSL with a software renderer.
 
 | System | Port | Version | Mod loads | Menu in a save | First person | Third person | Original Style | Default Game Camera |
 |---|---|---|---|---|---|---|---|---|
+| Windows | Hookshot | v3.0.2 | yes | yes | yes | yes | yes | yes |
 | Windows | Hookshot | v2.3.2 | yes | yes | yes | yes | yes | yes |
 | Windows | Triforce | v0.8.3 | yes | yes | yes | yes | yes | yes |
 | Windows | ReLink | v0.7.9.4 | yes | yes | yes | yes | yes | yes |
 | Windows | Longshot | v3.2.0 | yes | yes | yes | yes | yes | yes |
 | Windows | Fritchii | v6.5 | yes | yes | yes | yes | not yet | not yet |
 | Windows | Lichii | build-410 | yes | yes | yes | yes | not yet | not yet |
+| Linux | Hookshot | v3.0.2 | yes | not yet | not yet | not yet | not yet | not yet |
 | Linux | Hookshot | v2.3.2 | yes | not yet | not yet | not yet | not yet | not yet |
 | Linux | Triforce | v0.8.3 | yes | not yet | not yet | not yet | not yet | not yet |
 | Linux | Longshot | v3.2.0 | yes | not yet | not yet | not yet | not yet | not yet |

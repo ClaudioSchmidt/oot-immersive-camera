@@ -125,7 +125,9 @@ size_t SettingsText(char* buf, size_t cap, int parts = SP_ALL, u64* hash = nullp
         "# sprint: the same (tap / double: on until he stops or does something else); sprint going on ends the walk,\n"
         "# walk pressed during a sprint ends it and walks at walk_speed\n"
         "# zoom: the camera distance, its buttons held + the right stick up / down (buttons may be none; trigger and pc_key\n"
-        "# unused); seconds: the stick pushed in that long at the shortest distance goes to first person\n");
+        "# unused); seconds: the stick pushed in that long at the shortest distance goes to first person\n"
+        "# recenter: sends the game its own camera re-center (R3); tap = on release, held at most seconds, not when another\n"
+        "# binding or the zoom used that press (buttons may be none)\n");
     for (int i = 0; i < B_N; i++) {
         char nm[48]; BindName(g_bind[i].mask, nm, sizeof nm);
         for (char* c = nm; *c; c++) if (*c == ' ') { char* d = c; while (*d) { d[0] = d[1]; d++; } c--; }  // "L3 + R3" -> "L3+R3"

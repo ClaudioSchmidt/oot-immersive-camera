@@ -93,6 +93,13 @@ struct {
     float lastLink[3]; bool lastLinkOk;
     s8 swDir; u64 swTick; char swWhy[48];
     bool syncCap; float syncP0, syncY0, syncD0;
+    // 1.12.177: the sync pauses while the game camera re-centers / Z-targets (state not 3 / 4) and glides back over
+    // SYNC_RESUME s from where the game left it (syncResT: the tick it resumed); rcBtn: the re-center button asked for
+    // our own re-center (our view on), CoreFree runs it
+    bool syncPaused, rcBtn; u64 syncResT;
+    // 1.12.178: the backflip's start offset of his head from his body (taken out of the glued view so the flip goes
+    // straight over)
+    bool flipCap; float qFlipOff[4];
     bool outOk; float outY, outP;  // 1.12.92: the view shown when first person ended (game camera yaw / pitch, deg)
     bool talkHold; float talkHoldYaw;  // 1.12.93: a talk whose start flipped his facing (shop): the facing before it
     // menu v2 step 6, View Third person: the button's first person there (not saved), the glide to the camera behind him
@@ -109,6 +116,7 @@ struct {
     bool apOn; float apPit, apFace; u64 apTick, apStuck;  // 1.12.69 hookshot pitch loop: on, our aim pitch (rad, + up), the camera pitch last view, its tick, since when the camera stopped at full stick
     bool aimAir;            // 1.10.64: jumped out of an aim: still aiming for the first person mode switch
     bool ranged;            // a ranged item is out (Bow* / Hookshot* / HoldItem / Boomerang*, kept through LockOn*) (1.10.20)
+    bool aimFired;          // 1.12.176: the aim's shot / throw / catch clip played; the pose after it (LockOnWait + Pose_*_Caution) is no aim
     bool cut;               // 1.12.16 a cutscene state now (CutsceneState): the crosshair dot hides
     bool held;              // AS where the game holds him on the spot or turns him (Z-target, talk, chest, ...): no walk follow (1.10.13)
     // 1.12.78: on the horse (RideStep): riding, riding and moving, his speed (m/s, eased), where he moves (rad, as look),

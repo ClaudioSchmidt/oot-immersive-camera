@@ -985,10 +985,11 @@ void TabLink() {
 void TabCtrl() {
     LabBegin(MT_CTRL);
     hsk::Section("Buttons");
-    const char* const BL[B_N] = {"Camera mode", "This menu", "Walk", "Sprint", "Camera distance"};
+    const char* const BL[B_N] = {"Camera mode", "This menu", "Walk", "Sprint", "Camera distance", "Re-center"};
     const char* const BH[B_N] = {"Goes into first person in any View; pressed again, back to the View's camera.", "Opens / closes this menu.", "Walks instead of running (Walk button speed below).",
                                  "Sprints. Tap / Double tap: on until he stops or does something else; Hold: while held.",
-                                 "Held, the right stick up / down moves the camera in / out; all the way in = first person (Camera distance below)."};
+                                 "Held, the right stick up / down moves the camera in / out; all the way in = first person (Camera distance below).",
+                                 "The game's own camera re-center (its R3 tap): the camera turns behind him. Tap: on release, when let go within the time and no other button used that press, so it can share R3 with Camera mode (hold) and Camera distance (held + stick)."};
     // 1.12.128 (user): the camera distance control's button; its Time = the push at the shortest distance that goes to first person
     const char* hZT = "Hold the button and move the right stick up (in) / down (out): it zooms at once, however long you hold. The camera does not turn meanwhile.";
     const char* hZS = "Only for going into first person: at the shortest distance, how long the stick must stay pushed in before the view goes to first person. The zoom itself has no wait.";
@@ -997,7 +998,7 @@ void TabCtrl() {
     const char* const SPRINT_TRIG[3] = {"Tap (on / off)", "Double tap (on / off)", "Hold (sprint while held)"};
     const char* hB = "One button or two together. Press Set, then the button(s), then let go.";
     const char* hT = "Tap: on press. Double tap: two quick presses. Hold: held for the time.\nWalk: Hold = walks while held (first speed); Tap / Double tap = the next walk speed, after the last one off.";
-    const char* hS = "Double tap: most time between the presses. Hold: how long to hold.";
+    const char* hS = "Double tap: most time between the presses. Hold: how long to hold. Re-center Tap: the longest press that still counts.";
     const char* hK = "A keyboard key that does the same. Press Set, then the key; Esc = none.";
     // 1.12.113 (user: more responsive): too narrow for the five columns, each binding is a block: its name, then
     // Button / Trigger / Time / PC key one per line. HSML 2.1 (5c): the kit's binding table (hsk::BeginBinds): blocks
@@ -1055,13 +1056,13 @@ void TabCtrl() {
             if (i == B_WALK) WalkOff();
         }
         hsk::BindCell(bt, 3);
-        bool noTime = b.trig == TR_TAP || ((i == B_WALK || i == B_SPRINT) && b.trig == TR_HOLD);
+        bool noTime = (b.trig == TR_TAP && i != B_RECENTER) || ((i == B_WALK || i == B_SPRINT) && b.trig == TR_HOLD);  // 1.12.175: re-center Tap has a time
         ImGui::BeginDisabled(noTime);   // (its reset stays live)
         float tw = hsk::Room() - hsk::ResetSpace();
-        if (b.trig == TR_DOUBLE) hsk::SliderF("##s", &b.time, 0.15f, 0.8f, "%.2f s", hS, nullptr, ImGuiSliderFlags_AlwaysClamp, tw);
+        if (b.trig == TR_DOUBLE || (b.trig == TR_TAP && i == B_RECENTER)) hsk::SliderF("##s", &b.time, 0.1f, 0.8f, "%.2f s", hS, nullptr, ImGuiSliderFlags_AlwaysClamp, tw);
         else hsk::SliderF("##s", &b.time, 0.2f, 3.f, "%.1f s", hS, nullptr, ImGuiSliderFlags_AlwaysClamp, tw);
         ImGui::EndDisabled();
-        ResetFloat(&b.time, BIND_DEF[i].time, b.trig == TR_DOUBLE ? "%.2f s" : "%.1f s");
+        ResetFloat(&b.time, BIND_DEF[i].time, b.trig == TR_DOUBLE || (b.trig == TR_TAP && i == B_RECENTER) ? "%.2f s" : "%.1f s");
         if (!HOST_PC) { ImGui::PopID(); continue; }
         hsk::BindCell(bt, 4);
         HostKeyName(b.key, nm, sizeof nm);

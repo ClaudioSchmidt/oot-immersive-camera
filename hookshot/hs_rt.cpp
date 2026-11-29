@@ -454,7 +454,7 @@ template<int K> u64 D_npad(Ctx* c, u64 a, u64 b, u64 d) {
                     if (inv & 2) st[3] = st[3] <= -32767 ? 32767 : -st[3];
                 }
                 if (g_state == 1 && HsZoomStick()) st[2] = st[3] = 0;  // 1.12.91: the zoom's stick turns no camera
-                if (g_state == 1) if (u64* bw = P<u64>(out + 0x28 * i + 8)) *bw &= ~HsGameButtonMask();  // 1.12.96: R3
+                if (g_state == 1) if (u64* bw = P<u64>(out + 0x28 * i + 8)) *bw = (*bw & ~HsGameButtonMask()) | HsGameButtonAdd();  // 1.12.96: R3; 1.12.175 re-center
                 if (g_amOn && HsAiming()) st[2] = static_cast<s32>(g_amStick);   // 1.12.57: the loop's stick X, only while the aim really is on
                 if (g_amOnY && HsAiming()) st[3] = static_cast<s32>(g_amStickY); // 1.12.69: the hookshot pitch loop's stick Y
             }
@@ -664,6 +664,7 @@ int PageInput(void*, int kind, int a, int b) {
             if (a == HsBindKey(0)) { HsKeyFire(0); return 1; }
             if (a == HsBindKey(2)) { HsKeyFire(2); HsKeyHeld(2, true); return 1; }  // 1.10.75 walk
             if (a == HsBindKey(3)) { HsKeyFire(3); HsKeyHeld(3, true); return 1; }  // 1.12.113 sprint
+            if (a == HsBindKey(5)) { HsKeyFire(5); return 1; }  // 1.12.175 re-center
             return 0;
         }
         case HSML_IN_KEY_UP:

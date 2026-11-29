@@ -83,11 +83,14 @@ ztarget_pitch_offset = 0
 # walk pressed during a sprint ends it and walks at walk_speed
 # zoom: the camera distance, its buttons held + the right stick up / down (buttons may be none; trigger and pc_key
 # unused); seconds: the stick pushed in that long at the shortest distance goes to first person
+# recenter: sends the game its own camera re-center (R3); tap = on release, held at most seconds, not when another
+# binding or the zoom used that press (buttons may be none)
 first_person = R3 hold 0.8 0
 menu = none hold 0.2 0
 walk = none double 0.29 16
 sprint = L3 tap 0.35 17
 zoom = R3 hold 0.5 0
+recenter = R3 tap 0.3 0
 
 [view]
 # both ages. mode: immersive (through his eyes or the mod's camera behind him: the button / zoom switch) /
@@ -119,7 +122,7 @@ third_person_height_horse = 0.1
 third_person_side_horse = 0.25
 third_person_tilt_horse = 0
 third_person_lag_horse = 0.3
-third_person_dist_young = 1.5
+third_person_dist_young = 1.9
 third_person_height_young = 0.15
 third_person_side_young = 0.35
 third_person_tilt_young = 0
@@ -128,7 +131,7 @@ third_person_height_horse_young = 0.1
 third_person_side_horse_young = 0.25
 third_person_tilt_horse_young = 0
 third_person_camera = ours
-game_camera_dist = 0
+game_camera_dist = 4.803
 game_camera_height = 0
 game_camera_side = 0
 game_camera_tilt = 0
@@ -154,7 +157,7 @@ crosshair_color = 255 255 255 204
 # menu_input: 1 = the controller keeps playing the game while the menu is open, 0 = the game gets no input
 menu_input = 1
 # menu_advanced: 1 = the menu shows its Advanced rows
-menu_advanced = 1
+menu_advanced = 0
 # menu_link_views: 1 = a menu edit sets First and Third Person alike (header: Camera Mode, Apply to both)
 menu_link_views = 0
 # menu_same_links: 1 = a menu edit sets young and adult Link alike (header: Link, Apply to both)
@@ -163,6 +166,8 @@ menu_same_links = 1
 menu_debug = 0
 # menu_demo: 1 = the Debug tab's ImGui demo window open
 menu_demo = 0
+# menu_size: % (75..300), the menu's text and rows; 150 = default
+menu_size = 150
 
 [move]
 # both ages. back_speed: % of the left stick's push in first person while it points back (not ZL / Z-target);
@@ -259,6 +264,9 @@ edit_item_pose = 1
 edit_shield_shift = 1
 log = 0
 show_head = 1
+# first_person: 1 = first person on at the start; kept by itself in oot_immersive_camera_state.txt since 1.12.78
+# (written on every change); this line counts only while that file is missing
+first_person = 0
 
 
 [age young]
@@ -429,11 +437,6 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
-[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
-mode = glued
-[clip Equip_On_Bow]   # in WeaponEquipOn
-mode = normal
-end_look = before
 
 [group hammer]
 # states: CutHammerAfter CutHammerNoGround
@@ -945,6 +948,13 @@ calm = 50
 lean = 100
 head_turn = view
 
+[clip Hammer_Attack_Vertical_AdvanceZero]
+mode = glued
+
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
+
 [clip LSword_Attack_Horizontal3_From_L]
 mode = normal
 
@@ -1166,11 +1176,6 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
-[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
-mode = glued
-[clip Equip_On_Bow]   # in WeaponEquipOn
-mode = normal
-end_look = before
 
 [group hammer]
 mode = glued
@@ -1498,8 +1503,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-[clip LockOn_Caution_To_Wait]   # in Wait
-mode = normal
 
 [group aiming]
 mode = normal
@@ -1659,6 +1662,13 @@ calm = 50
 lean = 100
 head_turn = view
 
+[clip Hammer_Attack_Vertical_AdvanceZero]
+mode = glued
+
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
+
 [clip LSword_Attack_Horizontal3_From_L]
 mode = glued
 stick = free
@@ -1724,6 +1734,9 @@ cam_tilt = 10
 cam_turn = 15
 neck_left = 75
 neck_right = 75
+
+[clip LockOn_Caution_To_Wait]
+mode = normal
 
 [clip LSword_Attack_Horizontal3_From_L_Pre]
 mode = glued
@@ -1846,11 +1859,6 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
-[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
-mode = glued
-[clip Equip_On_Bow]   # in WeaponEquipOn
-mode = normal
-end_look = before
 
 [group hammer]
 mode = glued
@@ -2301,7 +2309,7 @@ head_turn = view
 neck_left = 35
 neck_down = 50
 neck_right = 35
-rc_on = 0
+rc_on = 1
 rc_when = while
 rc_start = 1
 rc_again = 0
@@ -2351,6 +2359,13 @@ calm = 50
 lean = 100
 head_turn = view
 game_camera = on
+
+[clip Hammer_Attack_Vertical_AdvanceZero]
+mode = glued
+
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
 
 [clip LSword_Attack_Horizontal3_From_L]
 mode = normal
@@ -2530,11 +2545,6 @@ lean = 100
 head_turn = animation
 [state WeaponEquipOn]
 mode = glued
-[clip Hammer_Attack_Vertical_AdvanceZero]   # in CutS1
-mode = glued
-[clip Equip_On_Bow]   # in WeaponEquipOn
-mode = normal
-end_look = before
 
 [group hammer]
 mode = glued
@@ -2868,8 +2878,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-[clip LockOn_Caution_To_Wait]   # in Wait
-mode = normal
 
 [group aiming]
 mode = normal
@@ -2981,7 +2989,7 @@ head_turn = view
 neck_left = 35
 neck_down = 50
 neck_right = 35
-rc_on = 0
+rc_on = 1
 rc_when = while
 rc_start = 1
 rc_again = 0
@@ -3031,6 +3039,13 @@ calm = 50
 lean = 100
 head_turn = view
 game_camera = on
+
+[clip Hammer_Attack_Vertical_AdvanceZero]
+mode = glued
+
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
 
 [clip LSword_Attack_Horizontal3_From_L]
 mode = glued
@@ -3089,6 +3104,9 @@ cam_tilt = 10
 cam_turn = 15
 neck_left = 75
 neck_right = 75
+
+[clip LockOn_Caution_To_Wait]
+mode = normal
 
 [clip LSword_Attack_Horizontal3_From_L_Pre]
 mode = glued

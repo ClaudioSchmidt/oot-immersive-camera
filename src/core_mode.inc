@@ -102,6 +102,9 @@ struct CoreLookState {
     bool aimEntry, aimHold, aimGlide; u64 aimT0; float aimEY, aimEP, aimP0;  // 1.12.65 (14e, T2): the aim start (view shown, pitch held 0.3 s)
     float qBase[4];               // the view as composed last (before a Normal entry's tilt / turn)
     float wAvg[3], cW[3], cT;     // 1.12.139: the view's angular velocity averaged (world rotation vector, rad/s); the carry's start speed and age
+    // 1.12.178: Look back after a head-led action as one rotation (view-local, from the look's target to the view at the
+    // change), slerped out over fT on the glide curve, at most rcCap per view: qf, its angle rad, the share left, s since
+    bool qfOn; float qf[4], qfAng, qfLeft, qfEl, qfT, qfS, qfE;
 };
 CoreLookState g_cl = {};
 

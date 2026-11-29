@@ -136,14 +136,14 @@ void OnNpadLoop(u64 slot, uintptr_t fp) {
     // 1.12.117, as the Hookshot build's npad hook: the game gets no buttons / sticks while the menu is open (1.10.49),
     // no right stick while R3 zooms (1.12.91), no R3 while the mod uses it (1.12.96)
     bool menu = MenuTakesPad();
-    u64 r3 = (g_bind[B_FP].mask | g_bind[B_MENU].mask | g_bind[B_WALK].mask | g_bind[B_ZOOM].mask) & (1ull << 5);  // 1.12.128: the zoom's own binding
+    u64 r3 = R3Ours(), rc = RcBits();  // 1.12.128: the zoom's own binding; 1.12.175: + re-center, which sends R3 (rc)
     for (int i = 0; i < 16; i++) {
         uintptr_t e = st + 0x28 * i;
         s32* sk = P<s32>(e + 0x10);
         if (menu) { *P<u64>(e + 8) = 0; sk[0] = sk[1] = sk[2] = sk[3] = 0; continue; }
         if (int inv = LookInvert()) { if (inv & 1) sk[2] = NegStick(sk[2]); if (inv & 2) sk[3] = NegStick(sk[3]); }  // 1.12.166
         if (g_zoomStick) sk[2] = sk[3] = 0;
-        *P<u64>(e + 8) &= ~r3;
+        *P<u64>(e + 8) = (*P<u64>(e + 8) & ~r3) | rc;
         if (!sk[0] && !sk[1]) continue;
         float f = MoveScale(static_cast<float>(sk[0]) / 32767.f, static_cast<float>(sk[1]) / 32767.f, Rd<u64>(e + 8));
         if (f < 1.f) { sk[0] = static_cast<s32>(static_cast<float>(sk[0]) * f); sk[1] = static_cast<s32>(static_cast<float>(sk[1]) * f); }

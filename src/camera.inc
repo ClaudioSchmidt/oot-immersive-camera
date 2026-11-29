@@ -157,6 +157,7 @@ void Special() {
     float tilt = 0;
     if (ok) { float w[3]; QRot(q, s.spineUp, w); tilt = acosf(fminf(fmaxf(w[1], -1.f), 1.f)) * 180 / PI; }
     s.tilt = tilt;
+    if (!s.flip) s.flipCap = false;  // 1.12.178: the next flip takes its head offset anew
     if (ok && s.link) {  // 1.11.2 chest direction (Spine_1 x runs up the spine)
         float sp0[3], sx[3], sy[3], sz[3];
         BoneWorld(s.spine1, sp0, sx, sy);
@@ -242,6 +243,25 @@ void Special() {
             qp[0] = sinf(ap); qp[1] = 0; qp[2] = 0; qp[3] = cosf(ap);
             QMul(qf, qp, qt);
             HeadShake(qt, start);
+            // 1.12.178 (user rec 2026-11-28 22:58: the backflip went over in a curve, not straight up along the look): his
+            // head started 42 deg off his body (ZL's shield pose), and the flip turns his body about its side axis, so the
+            // head's path was that circle tilted sideways. At the flip's first view the head's offset from his body (his
+            // facing, level) is taken; through the flip the view is the head with that offset taken out = his body's own
+            // turn over (plus what the head does in the flip). The view shown fades in from the one before as for any start
+            if (s.flip && !s.flipCap) {
+                float fe[3] = {Wrap(atan2f(Rd<float>(s.link + 0x330), Rd<float>(s.link + 0x348)) + PI), 0, 0}, qb[4], ib[4];
+                QEuler(fe, qb); QConj(qb, ib); QMul(ib, qt, s.qFlipOff);
+                s.flipCap = true;
+                if (g_tune.log != 0) {
+                    float oe[3]; EulerOf(s.qFlipOff, oe);
+                    FP_LOG("[oot_first_person] flip: head off his body by yaw %.1f pitch %.1f roll %.1f, taken out", oe[0] * 180 / PI, oe[1] * 180 / PI, oe[2] * 180 / PI);
+                }
+            }
+            if (s.flipCap) {
+                float io[4], r[4];
+                QConj(s.qFlipOff, io); QMul(qt, io, r);
+                for (int i = 0; i < 4; i++) qt[i] = r[i];
+            }
             if (start) {  // the look core fades in from the view shown (the eye's ease off the head ends here)
                 for (int i = 0; i < 4; i++) s.qHead[i] = qt[i];
                 s.exiting = false;

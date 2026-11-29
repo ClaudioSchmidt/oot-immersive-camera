@@ -1,6 +1,16 @@
 // aim.inc (part of main.cpp, included there in this order; split 1.12.109): the view while aiming a ranged item, the
 // mouse aim loop
 // 1.12.61: the aim view (1.10.23 aimGame, 1.12.57-58 mouse loop), moved out of OurView unchanged; true = the view is the aim
+// 1.12.176 (user, Longshot nightly rec 1 21:08: the second aim turned the view 134 deg by itself): AimLook runs only while
+// our view is live, and the aim's end switches first person off in the same update, so the loop never saw its end: it
+// kept its yaw target (-149 deg) and its stick, and the next aim went on from them. OnView ends them when not live
+void AimLoopEnd([[maybe_unused]] u64 now) {
+#ifdef HOOKSHOT
+    if (s.alOn) { FP_LOG("[oot_first_person] aimloop end after %.2f s (first person off)", static_cast<float>(now - s.alT0) / static_cast<float>(TickFreq())); s.alOn = false; AimStick(0, false); }
+    if (s.apOn) { FP_LOG("[oot_first_person] aimpitch end (first person off)"); s.apOn = false; AimStickY(0, false); }
+#endif
+}
+
 bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
     bool aimed = false;
     static u64 aimT0; static bool aimWas = false;  // 1.12.43 aim entry log
