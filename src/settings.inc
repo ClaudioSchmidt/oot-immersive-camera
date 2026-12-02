@@ -251,9 +251,11 @@ size_t SettingsText(char* buf, size_t cap, int parts = SP_ALL, u64* hash = nullp
       if (a >= 2) o.S("# third person: the settings that apply while the camera is behind him (Camera Mode: Third Person);\n"
                       "# [item] / [shield] only where they differ from first person (the others: as first person)\n");
       if (poses) {  // 1.10.77
-        if (!a) o.S("# [item bow] (young: slingshot) / [item hookshot] / [item boomerang]: arm_turn / arm_tilt deg (both arms about\n"
-                    "# the chest, + left / + up), item_turn_x / y / z deg and item_shift_x / y / z cm (the item's own axes; the hand\n"
-                    "# is fixed per item since 1.12.78, a hand line is ignored). [shield]: follow_x / up / down % of the view's angle,\n"
+        if (!a) o.S("# [item bow] (young: slingshot) / [item hookshot] / [item boomerang]: arm_turn / arm_tilt deg (bow only: both arms\n"
+                    "# about the chest, + left / + up), upper_arm_turn / _tilt and forearm_turn / _tilt deg (the holding arm at the\n"
+                    "# shoulder / elbow, + left / + up; written when not 0), item_turn_x / y / z deg and item_shift_x / y / z cm\n"
+                    "# (the item's own axes; the hand is fixed per item since 1.12.78, a hand line is ignored). [shield]: follow_x /\n"
+                    "# up / down % of the view's angle,\n"
                     "# limit_* deg (<= 50), speed deg/s (0 = at once), shift_up / fwd / side cm (his right arm)\n"
                     // 1.12.77 (step 3)
                     "# Other items (only the ones you added): [item <word>] with item_*, applied while he holds it:\n"
@@ -263,8 +265,15 @@ size_t SettingsText(char* buf, size_t cap, int parts = SP_ALL, u64* hash = nullp
             // 1.12.77 (step 3): the aiming items always (as before); the others when listed, without the arm keys
             if (a < 2 ? !ITEMS[i].aim && !g_itemOn[a][i] : ItemSlotSame(a, a - 2, i)) continue;
             o.S("[item "); o.S(ITEMS[i].word); o.S("]\n");
-            int k0 = ITEMS[i].aim ? 0 : 2;  // ITEM_KEYS[0..1]: arm_turn / arm_tilt
-            PutPose(o, &g_item[a][i], ITEM_KEYS + k0, static_cast<int>(sizeof ITEM_KEYS / sizeof ITEM_KEYS[0]) - k0);
+            int k0 = i == IT_BOW ? 0 : 2;  // ITEM_KEYS[0..1]: arm_turn / arm_tilt (1.12.188: the bow / slingshot only)
+            constexpr int kN = static_cast<int>(sizeof ITEM_KEYS / sizeof ITEM_KEYS[0]);
+            PutPose(o, &g_item[a][i], ITEM_KEYS + k0, kN - ITEM_KEYS_ARM - k0);
+            // 1.12.187: the holding arm's keys, aiming items only, when not 0
+            if (ITEMS[i].aim)
+                for (int k = kN - ITEM_KEYS_ARM; k < kN; k++) {
+                    float v; __builtin_memcpy(&v, reinterpret_cast<const u8*>(&g_item[a][i]) + ITEM_KEYS[k].off, 4);
+                    if (v != 0) PutPose(o, &g_item[a][i], ITEM_KEYS + k, 1);
+                }
         }
         if (a < 2 || !ShieldSlotSame(a, a - 2)) {
             o.S("[shield]\n");

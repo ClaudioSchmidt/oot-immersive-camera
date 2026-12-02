@@ -139,6 +139,8 @@ void HsSprintClear(u64 w);
 bool HsAimMouseOn();   // 1.12.57
 int HsAimDiag();
 float HsOnBbFloat(uintptr_t bb, s32 idx, float v);   // 1.10.77
+void HsOnBbBool(uintptr_t bb, s32 idx, bool v);      // 1.12.188
+float HsAimStickScale();                             // 1.12.191
 uintptr_t HsSnapParam(uintptr_t lr, uintptr_t p);   // snap to target
 // src/menu.inc: the page in HSML's menu, its Save and unsaved mark, the crosshair dot on the game's picture
 void FpMenuPage();
@@ -455,6 +457,8 @@ template<int K> u64 D_npad(Ctx* c, u64 a, u64 b, u64 d) {
                 }
                 if (g_state == 1 && HsZoomStick()) st[2] = st[3] = 0;  // 1.12.91: the zoom's stick turns no camera
                 if (g_state == 1) if (u64* bw = P<u64>(out + 0x28 * i + 8)) *bw = (*bw & ~HsGameButtonMask()) | HsGameButtonAdd();  // 1.12.96: R3; 1.12.175 re-center
+                if (g_state == 1) if (float k = HsAimStickScale(); k != 1.f)   // 1.12.191 Aim speed (the real stick; the loops' writes below stay)
+                    for (int a = 2; a < 4; a++) st[a] = static_cast<s32>(fminf(fmaxf(static_cast<float>(st[a]) * k, -32767.f), 32767.f));
                 if (g_amOn && HsAiming()) st[2] = static_cast<s32>(g_amStick);   // 1.12.57: the loop's stick X, only while the aim really is on
                 if (g_amOnY && HsAiming()) st[3] = static_cast<s32>(g_amStickY); // 1.12.69: the hookshot pitch loop's stick Y
             }
@@ -470,6 +474,13 @@ GuestFn o_bbf;
 u64 D_bbf(Ctx* c, u64 a, u64 b, u64 d) {
     if (g_state == 1) { float& v = c->S(0); v = HsOnBbFloat(c->x[0], static_cast<s32>(c->x[1]), v); }
     return o_bbf(c, a, b, d);
+}
+// 1.12.188: the blackboard's bool setter (bb, idx, bool): Link's IsAiming read, nothing changed
+const u64 F_BBB = HS_MAIN + 0x37ba100;
+GuestFn o_bbb;
+u64 D_bbb(Ctx* c, u64 a, u64 b, u64 d) {
+    if (g_state == 1) HsOnBbBool(c->x[0], static_cast<s32>(c->x[1]), (c->x[2] & 0xff) != 0);
+    return o_bbb(c, a, b, d);
 }
 // snap to target (docs/findings/snap-to-target.md): the PlayerGameParam getters of AutoAimStartDist / AutoAimFromInputDirAngleRad
 // (param -> float*); main.cpp SnapParam swaps the result for a pointer to 0.0 in the 3 game calls while the option is off
@@ -732,6 +743,8 @@ bool Init(const char* modDir) {
     o_view = HookGuest("view", F_VIEW, reinterpret_cast<void*>(D_view));
     bool ok = o_calc && o_link && o_pcam && o_view;
     o_bbf = HostOfGuest(F_BBF) ? HookGuest("bbfloat", F_BBF, reinterpret_cast<void*>(D_bbf)) : nullptr;  // 1.10.77
+    o_bbb = HostOfGuest(F_BBB) ? HookGuest("bbbool", F_BBB, reinterpret_cast<void*>(D_bbb)) : nullptr;  // 1.12.188
+    if (!o_bbb) HsLog("bbbool: f_%llx not hooked: the aim follows the states / clips", static_cast<unsigned long long>(F_BBB));
     if (!o_bbf) HsLog("bbfloat: f_%llx not hooked: the shield follows the game camera", static_cast<unsigned long long>(F_BBF));
     o_snapDist = HostOfGuest(F_SNAP_DIST) ? HookGuest("snapdist", F_SNAP_DIST, reinterpret_cast<void*>(D_snapDist)) : nullptr;
     o_snapAngle = HostOfGuest(F_SNAP_ANGLE) ? HookGuest("snapangle", F_SNAP_ANGLE, reinterpret_cast<void*>(D_snapAngle)) : nullptr;
@@ -960,6 +973,7 @@ void HsAimStick(float x, bool on) {
     InterlockedExchange(&g_amOn, on ? 1 : 0);
 }
 u64 HsMouseCamTick() { return g_mouseCamTick; }  // 1.12.90
+bool HsBbBoolHooked() { return o_bbb != nullptr; }  // 1.12.188
 void HsMouseLook(float* yaw, float* pitch) {   // called from the view update (same game thread as the camera's)
     static u32 n, m0, p0;
     int d = HsAimDiag();

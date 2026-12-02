@@ -2567,7 +2567,8 @@ int g_ifocus = -1;       // Edit: the one item the list shows
 const char* const ICH_LABEL[2] = {"All", "Changed"};
 bool ItemChanged(int i, int sl) {
     const ItemPose& p = g_item[sl][i]; const ItemPose& d = ITEM_DEF;
-    return p.armYaw != d.armYaw || p.armPitch != d.armPitch || p.rx != d.rx || p.ry != d.ry || p.rz != d.rz || p.tx != d.tx || p.ty != d.ty || p.tz != d.tz;
+    return p.armYaw != d.armYaw || p.armPitch != d.armPitch || p.rx != d.rx || p.ry != d.ry || p.rz != d.rz || p.tx != d.tx || p.ty != d.ty || p.tz != d.tz ||
+           p.upYaw != d.upYaw || p.upPitch != d.upPitch || p.foreYaw != d.foreYaw || p.forePitch != d.forePitch;
 }
 bool ItemChangedIn(int i) { for (int sl = 0; sl < SLOT_N; sl++) if (ItemHas(i, SlotAge(sl)) && ItemChanged(i, sl)) return true; return false; }
 // one slot, two items (Slingshot / Bow, Kokiri / Master Sword): never copied to the other Link
@@ -2678,12 +2679,25 @@ void EditItem(int i) {
         const char* const H_ARMP = "Turns both arms and the item up (+) or down (-) while aiming.";
         const char* const H_ITR = "Turns the item in his hand. Try each: 1, 2, 3 are the item's own axes.";
         const char* const H_ITS = "Moves the item in his hand, in cm. Try each.";
-        if (d.aim) {
+        // 1.12.188 (user 2026-12-02): both arms only for the two-handed bow / slingshot; hookshot / boomerang: the holding arm
+        if (d.aim && i == IT_BOW) {
             hsk::Section("Arms while aiming");
             hsk::Tip("Both arms and the item, only while aiming with it.");
             if (BeginItemGrid("arm", 1)) {
                 row("Arm turn left/right", &ItemPose::armYaw, -45, 45, "%.0f deg", H_ARMY);
                 row("Arm turn up/down", &ItemPose::armPitch, -45, 45, "%.0f deg", H_ARMP);
+                ImGui::EndTable();
+            }
+        }
+        if (d.aim) {
+            // 1.12.187 (user: the boomerang behind his head could not be brought in front of his face): the holding arm alone
+            hsk::Section("Holding arm while aiming");
+            hsk::Tip("Only the arm that holds the item, turned where Link faces. Upper arm first, then the forearm.");
+            if (BeginItemGrid("harm", 1)) {
+                row("Upper arm left/right", &ItemPose::upYaw, -150, 150, "%.0f deg", "Turns the holding arm at the shoulder, left (+) or right (-).");
+                row("Upper arm up/down", &ItemPose::upPitch, -150, 150, "%.0f deg", "Turns the holding arm at the shoulder, up (+) or down (-).");
+                row("Forearm left/right", &ItemPose::foreYaw, -150, 150, "%.0f deg", "Turns the forearm (and hand, item) at the elbow, left (+) or right (-).");
+                row("Forearm up/down", &ItemPose::forePitch, -150, 150, "%.0f deg", "Turns the forearm (and hand, item) at the elbow, up (+) or down (-).");
                 ImGui::EndTable();
             }
         }

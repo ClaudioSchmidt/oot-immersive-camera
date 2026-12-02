@@ -478,7 +478,15 @@ void OnView(uintptr_t mgr, uintptr_t view) {
     // goes to first person); Third person: always ours (the camera behind him, first person by the button or an aim)
     // (user 2026-11-25) Original Style always aims through his eyes (the tick only counts in Immersive Camera; Default
     // Game Camera is the game's own aiming); the stored tick is left as it is
-    bool aimFp = (g_tune.aimToFp != 0 || g_fpMode == FM_ORIGINAL) && (s.ranged || s.aimAir) && !s.zl && s.link;
+    // 1.12.187 (user 2026-12-02, Original style: a hop while aiming (item up, crosshair on) switched first person off and
+    // on again): aimAir only counts states named Jump / Fall / Land; the aim's hops are SideStep / BackStep / Fall_* /
+    // Land_*. An aim already in first person stays there while the aim clip is in his hand in a hop (airAim); a hop alone
+    // never starts it
+    static bool aimFpWas = false;
+    bool aimFp = (g_tune.aimToFp != 0 || g_fpMode == FM_ORIGINAL) && (s.ranged || s.aimAir || (s.airAim && aimFpWas)) && !s.zl && s.link;
+    if (aimFp && !aimFpWas && g_tune.log != 0) FP_LOG("[oot_first_person] aim first person: on (as %s)", s.asName ? s.asName : "-");
+    if (!aimFp && aimFpWas && g_tune.log != 0) FP_LOG("[oot_first_person] aim first person: off (as %s airAim %d)", s.asName ? s.asName : "-", s.airAim);
+    aimFpWas = aimFp;
     // Third person with the game's camera (tpGame): ours only for first person (the button, an aim), as Original style
     bool want = g_fpMode == FM_IMM ? g_tune.tpGame == 0 || s.toggled || aimFp : g_fpMode == FM_ORIGINAL ? s.toggled || aimFp : s.toggled;
     if (s.gcForce) want = false;  // 1.12.131 (user): the action playing has Game's camera on
@@ -490,7 +498,7 @@ void OnView(uintptr_t mgr, uintptr_t view) {
         FP_LOG("[oot_first_person] %s, model %lx head %d", s.on ? "on" : "off", s.model, s.head);
         // 1.12.80 (OG glide): every switch (button, Original style exit, aim start / end, tick) is the one glide below
         // (fpW over Switch in / out with its curve); the game camera's values are taken at the next sync (CoreSyncOut)
-        if (s.on) s.syncCap = false;
+        if (s.on) { s.syncCap = false; s.swGameOk = s.swFovOk = false; }  // 1.12.190: the frozen start taken at the first glide view
         // 1.12.92 (rec 4): leaving first person from a look of yours (the axes the sync writes), the game camera gets the
         // view shown at the end (OnPlayerCam, over the switch-out glide): yaw and its pitch without the floor
         s.outOk = !s.on && g_cl.ok && s.syncCap && CoreWorld(g_cl.src, g_core.mode) && !s.zl && !s.held;
@@ -565,6 +573,7 @@ void OnView(uintptr_t mgr, uintptr_t view) {
             FP_LOG("[oot_first_person] game camera third person %s: %s", gc ? "start" : "end", gc ? (s.fpW > 0 ? "first person off, glide out" : "chosen")
                    : s.on ? (swBtn ? "button" : "aim") : "view / camera choice changed");
         gcWas = gc;
+        s.gcShownWas = s.gcShown; s.gcShown = gc ? 2 : GcDistOn() ? 1 : 0;  // 1.12.193
         if (gc) { GcLook(P<const float>(view + 0x08), pad, now); GcView(P<float>(view + 0x08)); }
         else if (GcDistOn()) GcView(P<float>(view + 0x08), false);  // 1.12.169: the zoom's distance below the game's ~2 m
     }
@@ -599,6 +608,30 @@ void OnView(uintptr_t mgr, uintptr_t view) {
     if (s.fpW >= 1 || !s.lastOk) { if (!live) Projection(s.mgr, false); return; }
     // between the game's camera and ours (going in: ours now; going out: our last): rotation slerped, eye lerped
     float w = s.camW;
+    // 1.12.190 (user, Triforce rec 2026-12-02 17:26, Original style, bow: a small jitter on the switch to first person):
+    // the glide in started from the game's live camera, which at an aim start moves on its own into its aim camera
+    // (over the shoulder, its fov 49): two motions mixed. Going in, the game's camera at the switch's first view is the
+    // start, moved with him (as our last eye going out)
+    if (live && g_tune.swFreeze != 0) {
+        if (!s.swGameOk) {
+            for (int i = 0; i < 12; i++) s.swGame[i] = game[i];
+            // 1.12.193 (user, Triforce rec 2026-12-02 17:44, walking: an offset where the ease to his head starts; glidecam:
+            // the start eye 4.9 m from him, his game camera showed 1 m): the views before showed the game's camera through
+            // GcView (game_camera_dist 1: pulled in 3.5 m), but with first person on GcView no longer runs, so the start
+            // was its raw camera. The start is what was shown
+            if (s.gcShownWas) GcView(s.swGame, s.gcShownWas == 2);
+            for (int k = 0; k < 3; k++) s.swLink[k] = s.link ? Rd<float>(s.link + 0x31c + 4 * k) : 0;
+            s.swGameOk = true;
+            if (g_tune.log != 0) FP_LOG("[oot_first_person] switch in: the game's camera frozen as its start (w %.3f, as shown: %s)", w,
+                                        s.gcShownWas == 2 ? "its Distance / height / side / tilt" : s.gcShownWas == 1 ? "its distance" : "raw");
+        }
+        for (int i = 0; i < 12; i++) game[i] = s.swGame[i];
+        if (s.link) {   // his move since: the frozen eye moves with him (view matrix: t = -R * eye)
+            float d[3];
+            for (int k = 0; k < 3; k++) d[k] = Rd<float>(s.link + 0x31c + 4 * k) - s.swLink[k];
+            for (int i = 0; i < 3; i++) game[4 * i + 3] -= game[4 * i] * d[0] + game[4 * i + 1] * d[1] + game[4 * i + 2] * d[2];
+        }
+    }
     const float* o = live ? mat : s.lastOurs;
     float ours[12];
     for (int i = 0; i < 12; i++) ours[i] = o[i];
@@ -619,6 +652,16 @@ void OnView(uintptr_t mgr, uintptr_t view) {
     for (int i = 0; i < 3; i++) {
         for (int k = 0; k < 3; k++) mat[4 * i + k] = r[i][k];
         mat[4 * i + 3] = -(r[i][0] * e[0] + r[i][1] * e[1] + r[i][2] * e[2]);
+    }
+    // 1.12.192 (user: still a jitter / lag on the switch in; rec 17:36 showed every input smooth): what is drawn, per
+    // view of the glide: the blended eye and forward, the start (game, frozen) and the end (ours) eyes, his position,
+    // the fov / near, the view object, his head hidden, the live game eye (to compare with the frozen one)
+    if (g_tune.log != 0) {
+        float lg[3]; eyeOf(s.gMat, lg);  // (s.gMat: the game's matrix this view, before the freeze)
+        FP_LOG("[oot_first_person] glidecam %s w %.3f eye %.3f %.3f %.3f fwd %.3f %.3f %.3f | start %.3f %.3f %.3f end %.3f %.3f %.3f live %.3f %.3f %.3f | link %.3f %.3f %.3f | fov %.1f near %.3f view %lx head %d",
+               live ? "in" : "out", w, e[0], e[1], e[2], r[2][0], r[2][1], r[2][2], eg[0], eg[1], eg[2], eo[0], eo[1], eo[2], lg[0], lg[1], lg[2],
+               s.link ? Rd<float>(s.link + 0x31c) : 0.f, s.link ? Rd<float>(s.link + 0x320) : 0.f, s.link ? Rd<float>(s.link + 0x324) : 0.f,
+               g_proj.setFov * 180 / PI, g_proj.setNear, view, s.scaled);
     }
 }
 

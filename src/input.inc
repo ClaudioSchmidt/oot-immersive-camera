@@ -24,7 +24,10 @@ void Projection(uintptr_t mgr, bool on) {
     // menu v2 step 6: View Third person's own field of view, by the glide's weight
     if (s.tpW > 0) g_proj.setFov += (fminf(fmaxf(g_tune.tpFov, 1.f), 150.f) * PI / 180 - g_proj.setFov) * fminf(s.tpW, 1.f);
     float w = fminf(fmaxf(s.camW, 0.f), 1.f);  // 1.10.63: blended in / out with the camera
-    g_proj.setFov = g_proj.gFov + (g_proj.setFov - g_proj.gFov) * w;
+    // 1.12.190: going in, from the game's fov when the switch started (its aim camera zooms 50 -> 49 meanwhile)
+    float gf = g_proj.gFov;
+    if (s.on && g_tune.swFreeze != 0 && w < 1.f) { if (!s.swFovOk) { s.swFov = g_proj.gFov; s.swFovOk = true; } gf = s.swFov; }
+    g_proj.setFov = gf + (g_proj.setFov - gf) * w;
     if (w < 0.5f) g_proj.setNear = g_proj.gNear + (g_proj.setNear - g_proj.gNear) * w * 2;
     *nearp = g_proj.setNear;
     *fovp = g_proj.setFov;
@@ -103,6 +106,9 @@ extern volatile bool g_sprintOn;  // sprint.inc (1.12.155: MoveScale)
 // (D_take); our view flips its own raw reads (OurView). Flipped first, before the zoom / aim loop writes
 inline int LookInvert() { return (g_tune.invertX != 0 ? 1 : 0) | (g_tune.invertY != 0 ? 2 : 0); }
 inline s32 NegStick(s32 v) { return v <= -32767 ? 32767 : -v; }
+// 1.12.191: Aim speed: the right stick's share the game gets while aiming (1 = as it is)
+inline float AimStickScale() { return s.ranged && s.link ? fminf(fmaxf(g_tune.aimSpeed, 0.1f), 2.f) : 1.f; }
+inline s32 ScaleStick(s32 v, float k) { float f = static_cast<float>(v) * k; return static_cast<s32>(fminf(fmaxf(f, -32767.f), 32767.f)); }
 [[maybe_unused]] float MoveScale(float lx, float ly, u64 buttons) {  // Switch: OnNpadLoop (1.12.9)
     static bool rollWas;
     float l = sqrtf(lx * lx + ly * ly), f = 1.f;
@@ -126,6 +132,14 @@ inline s32 NegStick(s32 v) { return v <= -32767 ? 32767 : -v; }
     return f;
 }
 #ifndef HOOKSHOT
+// 1.12.189: the aim pitch loop's right stick Y for the game (aim.inc), as the Hookshot build's HsAimStickY: written in
+// the npad loop below while the aim runs; our own reads (GetNpadStates direct) stay the real stick
+volatile s32 g_amStickY; volatile bool g_amOnY;
+void AimStickY(float y, bool on) {
+    y = fminf(fmaxf(y, -1.f), 1.f);
+    g_amStickY = static_cast<s32>(lroundf(y * 32767.f));
+    g_amOnY = on;
+}
 // 1.12.9: Switch build: back speed / walk / roll grace scale the left stick in the game's npad loop (as the Hookshot
 // forwarder hook). All 16 states (the loop doesn't keep the stub's count; unused ones are zero and stay zero)
 void OnNpadLoop(u64 slot, uintptr_t fp) {
@@ -143,6 +157,8 @@ void OnNpadLoop(u64 slot, uintptr_t fp) {
         if (menu) { *P<u64>(e + 8) = 0; sk[0] = sk[1] = sk[2] = sk[3] = 0; continue; }
         if (int inv = LookInvert()) { if (inv & 1) sk[2] = NegStick(sk[2]); if (inv & 2) sk[3] = NegStick(sk[3]); }  // 1.12.166
         if (g_zoomStick) sk[2] = sk[3] = 0;
+        if (float k = AimStickScale(); k != 1.f) { sk[2] = ScaleStick(sk[2], k); sk[3] = ScaleStick(sk[3], k); }  // 1.12.191
+        if (g_amOnY && Runs() && s.ranged && g_tune.aimGame != 0 && !s.special) sk[3] = g_amStickY;  // 1.12.189 aim pitch loop
         *P<u64>(e + 8) = (*P<u64>(e + 8) & ~r3) | rc;
         if (!sk[0] && !sk[1]) continue;
         float f = MoveScale(static_cast<float>(sk[0]) / 32767.f, static_cast<float>(sk[1]) / 32767.f, Rd<u64>(e + 8));

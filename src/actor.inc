@@ -1,3 +1,4 @@
+bool AimFlagOn();  // 1.12.188 (items.inc)
 // actor.inc (part of main.cpp, included there in this order; split 1.12.109): Link's movement update (OnActor): what
 // he does now, rules, riding, shop talk; the mode classifier
 // 1.12.126 (user: Stand, walk, run on Steady + some head motion: he no longer walked backwards, he turned to the walk
@@ -194,6 +195,16 @@ void OnActor(uintptr_t actor) {
         else if (!IsPre(as, "LockOn") || afterShot) {
             if (s.ranged && afterShot && g_tune.log != 0) FP_LOG("[oot_first_person] aim end: after the shot (%s as %s)", up1, as ? as : "-");
             s.ranged = false;
+        }
+        // 1.12.188 (user 2026-12-02: after the boomerang's throw first person stayed in LockOnWait and came back at the
+        // catch; first person only while really aiming): the game's IsAiming bool decides when it is readable
+        if (AimFlagOn()) {
+            bool a = s.isAim;
+            if (a != s.isAimLog && g_tune.log != 0)
+                FP_LOG("[oot_first_person] aim flag: IsAiming %d (as %s 0=%s 1=%s, states / clips said %d)", a, as ? as : "-",
+                       SlotClip(actor, 0) ? SlotClip(actor, 0) : "-", up1 ? up1 : "-", s.ranged);
+            s.isAimLog = a;
+            s.ranged = a;
         }
         // 1.10.64 (user: jumping while aiming he keeps the item up; the mode switch must not drop to third person):
         // Jump / Fall / Land straight out of an aim keep the aim switch (a roll ends the aim)

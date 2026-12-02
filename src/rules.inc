@@ -316,7 +316,7 @@ constexpr bool NoItemOnShieldHand() { for (const ItemDef& d : ITEMS) if (d.hand 
 static_assert(NoItemOnShieldHand(), "1.12.78: Weapon_R carries the shield: no item pose may edit it");
 constexpr float SHIELD_RANGE = 50.f;
 // 1.12.78: hand is no longer used (ITEMS[].hand); an old file's 'hand' line is still read into it, harmlessly
-struct ItemPose { float armYaw, armPitch, rx, ry, rz, tx, ty, tz, hand; };
+struct ItemPose { float armYaw, armPitch, rx, ry, rz, tx, ty, tz, hand, upYaw, upPitch, foreYaw, forePitch; };  // 1.12.187: + the holding arm (upper arm / forearm)
 struct ShieldSet { float shareX, shareUp, shareDown, limL, limR, limUp, limDown, speed, up, fwd, side; };
 constexpr ItemPose ITEM_DEF = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 constexpr ShieldSet SHIELD_DEF = {1, 1, 1, 50, 50, 50, 50, 0, 0, 0, 0};
@@ -372,7 +372,11 @@ constexpr PoseKey ITEM_KEYS[] = {
     {"item_turn_z", offsetof(ItemPose, rz), -180, 180, 1}, {"item_shift_x", offsetof(ItemPose, tx), -30, 30, 1},
     {"item_shift_y", offsetof(ItemPose, ty), -30, 30, 1}, {"item_shift_z", offsetof(ItemPose, tz), -30, 30, 1},
     {"hand", offsetof(ItemPose, hand), 0, 1, 1},
+    // 1.12.187 (aiming items only, written when not 0): the holding arm, turned at the shoulder / elbow
+    {"upper_arm_turn", offsetof(ItemPose, upYaw), -150, 150, 1}, {"upper_arm_tilt", offsetof(ItemPose, upPitch), -150, 150, 1},
+    {"forearm_turn", offsetof(ItemPose, foreYaw), -150, 150, 1}, {"forearm_tilt", offsetof(ItemPose, forePitch), -150, 150, 1},
 };
+constexpr int ITEM_KEYS_ARM = 4;  // the last 4 of ITEM_KEYS
 constexpr PoseKey SHIELD_KEYS[] = {
     {"follow_x", offsetof(ShieldSet, shareX), 0, 200, 100}, {"follow_up", offsetof(ShieldSet, shareUp), 0, 200, 100},
     {"follow_down", offsetof(ShieldSet, shareDown), 0, 200, 100}, {"limit_left", offsetof(ShieldSet, limL), 0, 50, 1},

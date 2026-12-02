@@ -29,6 +29,8 @@ inline void AimMouse(int* dx, int* dy) { HsAimMouse(dx, dy); }
 inline void AimStick(float x, bool on) { HsAimStick(x, on); }
 void HsAimStickY(float y, bool on);   // 1.12.69: the right stick Y the game gets (-1..1, + = up)
 inline void AimStickY(float y, bool on) { HsAimStickY(y, on); }
+bool HsBbBoolHooked();   // 1.12.188
+inline bool BbBoolHooked() { return HsBbBoolHooked(); }
 bool HsAimMouseAvail();   // the mouse take is hooked
 inline bool AimMouseAvail() { return HsAimMouseAvail(); }
 // 1.12.65: the free look's mouse turn, deg per count (yaw + = left, pitch + = down); false until learned

@@ -14,10 +14,10 @@
 // [[model+0xf8]+0x20] + i*0x40 (4x4 column-major, + origin shift model+0x2d0 when model+0x2fc bit 8);
 // bone names in the bfres skeleton dict [[[[[model+0xd8]+0x60]+0x10]+0x18]+8]. Head axes: X up the neck, Y face.
 // No keys: values in struct Tune, changed live with tools/tune.py.
-#define FP_RELEASE "0.11.2"   // the release version: the menu's title, the Mod Menu's mod list (Switch) and mod.txt (PC)
+#define FP_RELEASE "0.12.0"   // the release version: the menu's title, the Mod Menu's mod list (Switch) and mod.txt (PC)
 #define FP_DEFAULT_PRESET "Immersive WiP"   // 1.12.136 (user): the first start (no settings file) loads this preset, if there
 extern const char g_fpDefaultPreset[] = FP_DEFAULT_PRESET;   // for hookshot/hs_rt.cpp (another file)
-#define FP_VERSION "1.12.185"   // the build counter: only in the log line at start (both platforms), after FP_RELEASE
+#define FP_VERSION "1.12.194"   // the build counter: only in the log line at start (both platforms), after FP_RELEASE
 #include "platform.hpp"
 #include <cmath>
 #include <cstdio>
@@ -46,6 +46,7 @@ constexpr uintptr_t OFF_ROTATE     = 0x3ad0d50;  // (actor, const Mat33F* row-ma
 // indices: [[actor+0x270]+0x358] + 0x119c + 4*enum (65 ShieldAimDirRatioLR, 66 UD, 39 PitchAngle, 86 HookPitchAngle)
 constexpr uintptr_t OFF_BB_FLOAT   = 0x37b9cc0;
 constexpr uintptr_t OFF_VT_BB      = 0x4c29818;
+constexpr uintptr_t OFF_BB_BOOL    = 0x37ba100;   // 1.12.188: the blackboard's bool setter (vt+0x88, findings/item-bones.md)
 // 1.12.9 (Switch build parity): the game's npad read loop (f_834893d0), joined after each of its 5 GetNpadStates stub
 // calls: states [x29-0x18] (16 x 0x28), slot x22. Sprint hooks 0x3469568, oot-ragdoll 0x346957c (reads the sticks);
 // ours is the next instruction, so both still see the raw push. Switch only: Hookshot hooks the forwarders (hs_rt.cpp)

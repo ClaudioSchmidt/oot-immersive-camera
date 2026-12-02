@@ -336,6 +336,9 @@ struct Tune {
     // on the ground, glided in and out (camera.inc TpUse); 0 = the same as on the ground (default). Same defaults as those
     float tpHorse = 0.0f, tpDistH = 2.5f, tpHeightH = 0.6f, tpSideH = 0.0f, tpTiltH = 0.0f, tpLagH = 0.0f;
     float tpDistHY = 2.5f, tpHeightHY = 0.6f, tpSideHY = 0.0f, tpTiltHY = 0.0f;
+    float aimFlag = 1.0f;      // 1.12.188: the aim (and Aiming goes to first person) follows the game's IsAiming bool; 0 = the states / clips as before
+    float swFreeze = 1.0f;     // 1.12.190: a switch in glides from the game's camera and fov as they were when it started (moved with him); 0 = from the live ones
+    float aimSpeed = 1.0f;     // 1.12.191 (GameBanana request): right stick (and mouse) turn while aiming, share of the normal (0.1..2)
 } g_tune;
 inline float ZoomMin() { return fminf(fmaxf(g_tune.zoomMin, 1.f), 3.f); }
 inline float ZoomMax() { return fminf(fmaxf(g_tune.zoomMax, 3.f), 6.f); }

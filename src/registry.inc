@@ -259,6 +259,9 @@ const Setting SET[] = {
      Tk("Invert up / down", "Right stick and mouse: up looks down, down looks up. Every camera: first person, third person, the game's, aiming. Leave the port's own invert off, or the two cancel out.", MT_CTRL, MS_STICK, 2, LV_BASIC)},
     {"invert_left_right", TN(invertX), SB_L2, 1, 0, 0, 1, SF_ONOFF, nullptr, 0,
      Tk("Invert left / right", "Right stick and mouse: right turns left, left turns right. Every camera, as Invert up / down.", MT_CTRL, MS_STICK, 3, LV_BASIC)},
+    // 1.12.191 (GameBanana request: looking fast, aiming slow): every aim (bow, slingshot, hookshot, boomerang)
+    {"aim_speed", TN(aimSpeed), SB_L2, 100, 0, 10, 200, 0, nullptr, 0,
+     Pct("Aim speed", "How fast the right stick and the mouse turn while aiming, in % of the normal speed. Lower = finer aiming; looking around stays as it is.", MT_START, MS_MAIN, 4, LV_BASIC, 10, 200)},
     {"head_bob", TN(headBob), SB_L2, 100, 0, 0, 100, 0, nullptr, 0,
      Tp(Pct("Head bob", "How much the camera bobs with his steps. 0 = steady.", MT_START, MS_MAIN, 5, LV_BASIC), TN(t3HeadBob))},                                       // %
     {"level_horizon", TN(noRoll), SB_L2, 1, 0, 0, 1, 0, nullptr, 0,

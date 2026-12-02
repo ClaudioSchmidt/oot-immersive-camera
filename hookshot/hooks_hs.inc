@@ -97,6 +97,8 @@ void HsOnView(uintptr_t mgr) {
     }
 }
 float HsOnBbFloat(uintptr_t bb, s32 idx, float v) { return OnBbFloat(bb, idx, v); }  // 1.10.77
+void HsOnBbBool(uintptr_t bb, s32 idx, bool v) { OnBbBool(bb, idx, v); }  // 1.12.188
+float HsAimStickScale() { return AimStickScale(); }  // 1.12.191
 uintptr_t HsSnapParam(uintptr_t lr, uintptr_t p) { return SnapParam(lr, p); }  // snap to target
 void* HsTune(size_t* size) { *size = sizeof g_tune; return &g_tune; }
 size_t HsSettingsText(char* buf, size_t cap) { return SettingsText(buf, cap, SP_ALL | SP_STATE); }  // 1.12.16 + first_person

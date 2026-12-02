@@ -91,6 +91,8 @@ struct {
     // way (1 in, -1 out, 0 none), its start and cause (an Original style exit, from OnActor); the game camera's own
     // pitch / yaw / distance at the switch in (CoreSyncOut blends from them to ours with the glide)
     float lastLink[3]; bool lastLinkOk;
+    float swGame[12], swLink[3], swFov; bool swGameOk, swFovOk;
+    u8 gcShown, gcShownWas;  // 1.12.193: what the last views showed of the game's camera: 2 GcView full (its Distance / height / side / tilt), 1 its distance only, 0 raw  // 1.12.190: the game's camera / fov frozen at a switch in (with his position then)
     s8 swDir; u64 swTick; char swWhy[48];
     bool syncCap; float syncP0, syncY0, syncD0;
     // 1.12.177: the sync pauses while the game camera re-centers / Z-targets (state not 3 / 4) and glides back over
@@ -114,6 +116,7 @@ struct {
     s8 heldItem, heldPose; float heldW;  // 1.12.77 (step 3): the item in his hand (ITEMS, -1 none), the one whose hold pose shows / eases out, its weight
     // (airAim / clipItem, 1.12.49: aim clip in his hand during a jump / side step (no aim state yet), its item)
     bool apOn; float apPit, apFace; u64 apTick, apStuck;  // 1.12.69 hookshot pitch loop: on, our aim pitch (rad, + up), the camera pitch last view, its tick, since when the camera stopped at full stick
+    uintptr_t aimBb; s32 aimIdx; volatile bool isAim; bool isAimLog;  // 1.12.188: the game's blackboard bool IsAiming (its blackboard, index, value, last logged)
     bool aimAir;            // 1.10.64: jumped out of an aim: still aiming for the first person mode switch
     bool ranged;            // a ranged item is out (Bow* / Hookshot* / HoldItem / Boomerang*, kept through LockOn*) (1.10.20)
     bool aimFired;          // 1.12.176: the aim's shot / throw / catch clip played; the pose after it (LockOnWait + Pose_*_Caution) is no aim
@@ -167,7 +170,7 @@ struct {
     const char* asName;     // his body AS name, last logged (log=1)
     uintptr_t link;        // Link's actor, last movement update
     uintptr_t model; int head, root;  // his model and bone indices (adult / child differ)
-    int clavL, clavR, wpnL, wpnR;     // 1.10.77: Clavicle_L / _R, Weapon_L / _R (item attach points)
+    int clavL, clavR, wpnL, wpnR, arm1L, arm2L, arm1R, arm2R;  // 1.12.187: + Arm_1 / Arm_2 (upper arm, forearm)     // 1.10.77: Clavicle_L / _R, Weapon_L / _R (item attach points)
     int item;                         // 1.10.77: aiming item now (IT_*), -1 none
     bool guard;                       // 1.10.77: shield up (ShieldGuard / CrouchGuard / *ShieldGuard* clips)
     float shW;                        // 1.10.77: weight of the shield shift (eased)

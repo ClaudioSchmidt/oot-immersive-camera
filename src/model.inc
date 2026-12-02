@@ -238,7 +238,7 @@ void ArmorShapes(bool on) {
 // 1.10.77: one bone local we change before the skeleton calc (arms, item, shield arm): as in HeadTurn, if the animation
 // didn't rewrite it since our write, the next update starts from the saved original
 struct BoneEdit { int bone; bool on; float orig[16], set[16]; };
-BoneEdit g_be[4];  // 0 Clavicle_L, 1 Clavicle_R, 2 Weapon_L, 3 Weapon_R
+BoneEdit g_be[6];  // 0 Clavicle_L, 1 Clavicle_R, 2 Weapon_L, 3 Weapon_R, 4 the holding upper arm, 5 its forearm (1.12.187)
 
 void UpdateModel(uintptr_t actor) {
     uintptr_t m = ModelOf(actor);
@@ -253,6 +253,8 @@ void UpdateModel(uintptr_t actor) {
     s.clavR = m ? FindBone(m, "Clavicle_R") : -1;
     s.wpnL = m ? FindBone(m, "Weapon_L") : -1;
     s.wpnR = m ? FindBone(m, "Weapon_R") : -1;
+    s.arm1L = m ? FindBone(m, "Arm_1_L") : -1; s.arm2L = m ? FindBone(m, "Arm_2_L") : -1;  // 1.12.187
+    s.arm1R = m ? FindBone(m, "Arm_1_R") : -1; s.arm2R = m ? FindBone(m, "Arm_2_R") : -1;
     s.waist = m ? FindBone(m, "Waist") : -1; s.waistN = -1;   // 1.10.92
     for (auto& e : g_be) e.on = false;
     s.turned = false; s.hy = s.hp = 0; s.rootSet = false;
@@ -263,7 +265,7 @@ void UpdateModel(uintptr_t actor) {
     int bones = m ? BoneCount(m) : 0;
     if (bones) g_age = bones > 318 ? AGE_ADULT : AGE_YOUNG;
     FP_LOG("[oot_first_person] model %lx head %d root %d hair %d bones %d age %s", m, s.head, s.root, s.hairCount, bones, AGE_WORD[g_age]);
-    FP_LOG("[oot_first_person] arm bones: clavicle L %d R %d, weapon L %d R %d", s.clavL, s.clavR, s.wpnL, s.wpnR);
+    FP_LOG("[oot_first_person] arm bones: clavicle L %d R %d, weapon L %d R %d, arm L %d %d R %d %d", s.clavL, s.clavR, s.wpnL, s.wpnR, s.arm1L, s.arm2L, s.arm1R, s.arm2R);
 }
 
 // world translation of bone i, and optionally its X / Y axes normalised

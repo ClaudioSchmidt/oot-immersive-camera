@@ -7,8 +7,8 @@
 void AimLoopEnd([[maybe_unused]] u64 now) {
 #ifdef HOOKSHOT
     if (s.alOn) { FP_LOG("[oot_first_person] aimloop end after %.2f s (first person off)", static_cast<float>(now - s.alT0) / static_cast<float>(TickFreq())); s.alOn = false; AimStick(0, false); }
-    if (s.apOn) { FP_LOG("[oot_first_person] aimpitch end (first person off)"); s.apOn = false; AimStickY(0, false); }
 #endif
+    if (s.apOn) { FP_LOG("[oot_first_person] aimpitch end (first person off)"); s.apOn = false; AimStickY(0, false); }  // 1.12.189: both platforms
 }
 
 bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
@@ -46,6 +46,8 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
         float mY = 0, mP = 0;
         if (AimMouseScale(&mY, &mP)) { s.alMY = mY; s.alMP = mP; s.alML = true; }
         else { s.alMY = -g_tune.aimLoopSens; s.alMP = g_tune.aimLoopSens; s.alML = false; }
+        // 1.12.191 Aim speed: the mouse's turn while aiming too
+        { float k = fminf(fmaxf(g_tune.aimSpeed, 0.1f), 2.f); s.alMY *= k; s.alMP *= k; }
         s.alYaw = Wrap(s.alYaw + lmdx * s.alMY * PI / 180);   // mouse right = right turn = smaller yaw
         // 1.12.151: the shot offset (right = smaller yaw): the game's aim camera (the shot) goes there, the view stays on s.alYaw
         float offR = g_tune.aimShotRight * PI / 180;
@@ -77,6 +79,7 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
     // 1.12.65 (14e): a target held: the look core shows the game's lock-on aim (CS_GAME), nothing written here
     bool aimNow = g_tune.aimGame != 0 && s.ranged && s.link && !s.special && !g_core.aimLock;
     if (!aimNow) { aimWas = false; g_cl.aimHold = false; }
+    if (!aimNow && s.apOn) { FP_LOG("[oot_first_person] aimpitch end (no aim)"); s.apOn = false; AimStickY(0, false); }  // 1.12.189 (Switch: no mouse loop block)
     if (aimNow) {
         aimed = true;
         CoreLookState& c = g_cl;
@@ -100,7 +103,13 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
         // the core's fade
         uintptr_t aimB = s.pcam ? s.pcam + 0x26a0 : 0;
         float aLo = aimB ? Rd<float>(aimB + 0x224) : 0, aHi = aimB ? Rd<float>(aimB + 0x228) : 0;
-        bool aimOk = aimB && aLo >= -90.f && aHi <= 90.f && aLo < aHi;
+        // 1.12.186 (GameBanana reports 2026-12: after one bow / slingshot aim, boomerang and hookshot up / down locked until
+        // a restart; Z-target worked): the store's limits stay set after the bow's aim, so they no longer tell whether
+        // this aim uses the store. Only the bow / slingshot does: the hookshot and boomerang (HoldItem) aim along a camera
+        // that ignores it, and the view showed the store's frozen pitch. For them the view takes the game camera's pitch
+        bool storeItem = !(s.item == IT_HOOK || s.item == IT_BOOM || s.clipItem == IT_HOOK || s.clipItem == IT_BOOM ||
+                           IsPre(s.asName, "HoldItem"));
+        bool aimOk = storeItem && aimB && aLo >= -90.f && aHi <= 90.f && aLo < aHi;
         // 1.12.151: the shot offset up (mouse aim only): the store (the shot, + = down) = the view's - shotUp; the view
         // = the store + shotUp
         float sU = loopNow ? g_tune.aimShotUp : 0.f;
@@ -133,15 +142,25 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
         // aims along a camera that ignores the aim store. As the yaw loop: the mouse's up / down sets our aim pitch, the
         // error to that camera's pitch becomes the right stick Y the game gets (PD, aimLoopK / D, sign aimPitchSign);
         // the view shows our aim pitch. The camera at its limit (full stick, no move for 0.25 s): ours back to it
-#ifdef HOOKSHOT
+        // 1.12.189 (user 2026-12-02: the boomerang / hookshot aim started level, the view glided from his look to 0 deg;
+        // bow / slingshot start at his look through the store): the loop also on the Switch build (stick Y in its npad
+        // loop, input.inc; no mouse there), and it starts at the view's pitch at the aim start (core aim start, aimP0)
+        // when it starts in the aim's first 0.5 s: the game's camera is turned there, the view stays
         bool hookIt = s.item == IT_HOOK || s.clipItem == IT_HOOK;
-        bool pLoop = loopNow && g_tune.aimPitchLoop != 0 && (hookIt || !aimOk) && !c.aimHold;
+#ifdef HOOKSHOT
+        bool loopBase = loopNow;
+#else
+        bool loopBase = true;
+#endif
+        bool pLoop = loopBase && g_tune.aimPitchLoop != 0 && (hookIt || !aimOk) && !c.aimHold;
         if (pLoop) {
             float tf = static_cast<float>(TickFreq());
             if (!s.apOn) {
-                s.apOn = true; s.apPit = gpi; s.apFace = gpi; s.apTick = now; s.apStuck = 0;
-                FP_LOG("[oot_first_person] aimpitch start as %s item %d clip %d store ok %d cam %.1f sign %.0f", s.asName ? s.asName : "-", s.item,
-                       s.clipItem, aimOk, gpi * 180 / PI, g_tune.aimPitchSign);
+                bool early = static_cast<float>(now - c.aimT0) / tf < 0.5f;
+                float p0 = early ? fminf(fmaxf(c.aimP0, -70 * PI / 180), 70 * PI / 180) : gpi;
+                s.apOn = true; s.apPit = p0; s.apFace = gpi; s.apTick = now; s.apStuck = 0;
+                FP_LOG("[oot_first_person] aimpitch start as %s item %d clip %d store ok %d cam %.1f from %s %.1f sign %.0f", s.asName ? s.asName : "-", s.item,
+                       s.clipItem, aimOk, gpi * 180 / PI, early ? "your look" : "the camera", p0 * 180 / PI, g_tune.aimPitchSign);
             }
             float pdt = fminf(fmaxf(static_cast<float>(now - s.apTick) / tf, 1 / 240.f), 0.1f);
             float prate = (gpi - s.apFace) / pdt;
@@ -169,7 +188,6 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
                        aimB ? Rd<float>(aimB + 0x194) : 0.f);
         } else if (s.apOn) { s.apOn = false; AimStickY(0, false); FP_LOG("[oot_first_person] aimpitch end"); }
         if (pLoop) lmdy = 0;   // the aim store is not the hookshot's
-#endif
         if (loopNow && aimOk && lmdy) {
             float v = fminf(fmaxf(Rd<float>(aimB + 0x194) + lmdy * s.alMP, aLo), aHi);
             *P<float>(aimB + 0x194) = v;

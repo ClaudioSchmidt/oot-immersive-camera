@@ -20,7 +20,7 @@ FLAGS="-O2 -std=c++17 -Wall -Wno-unused-function -Wno-format"
 LINK="-shared -static -static-libgcc -static-libstdc++"
 testlist() {   # h = hooked (calc, link, view, pcam: prologue checked), then the game functions main.cpp calls, @ = Hookshot's own
     M=0x80020000
-    for o in 0x2af7f0 0x2c215e0 0x4c48c0 0x624c80 0x37b9cc0 0xe27130 0xe1f170 0x4aaa80 0x4aa890 0xc025d0; do printf 'h%x ' $((M + o)); done
+    for o in 0x2af7f0 0x2c215e0 0x4c48c0 0x624c80 0x37b9cc0 0x37ba100 0xe27130 0xe1f170 0x4aaa80 0x4aa890 0xc025d0; do printf 'h%x ' $((M + o)); done
     for o in 0x3ad0d50 0x4f8e00 0x9d7160 0x3c42800 0x3c427f0 0x3c42830 0x4c5fc0; do printf '%x ' $((M + o)); done
     printf '@hos_mouse_camera @hos_oot_fov'
 }

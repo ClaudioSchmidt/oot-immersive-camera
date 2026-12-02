@@ -2,7 +2,9 @@
 // (PoseTurn), the shield following the view (ShieldAim)
 // bone i's local (parent known): turned by world rotation rw about world point piv, then moved by world offset add.
 // The parent's world matrix from the last calc converts both into its space. A second edit in the same update starts
-// from the first one's result
+// from the first one's result. piv null (1.12.188): about the bone's own joint, from the same parent matrix as the edit
+// (the joint's world position from the last calc already carried the last edit: a feedback that grew 2 sin(angle / 2)
+// per update, over 60 deg the arm swung wider every update until it flew off, Triforce rec 2026-12-02 11:02)
 void EditBone(BoneEdit& e, uintptr_t lb, int i, int parent, const float rw[9], const float piv[3], const float add[3]) {
     float* loc = P<float>(lb + 0x60 * i + 0x20);
     const float* pw = P<const float>(Rd<uintptr_t>(Rd<uintptr_t>(s.model + 0xf8) + 0x20) + 0x40 * parent);
@@ -26,6 +28,7 @@ void EditBone(BoneEdit& e, uintptr_t lb, int i, int parent, const float rw[9], c
         out[4 * c + k] = rl[k] * base[4 * c] + rl[3 + k] * base[4 * c + 1] + rl[6 + k] * base[4 * c + 2];
     float tw[3], d[3];
     for (int k = 0; k < 3; k++) tw[k] = pw[12 + k] + pw[k] * base[12] + pw[4 + k] * base[13] + pw[8 + k] * base[14];
+    if (!piv) piv = tw;
     for (int k = 0; k < 3; k++)
         d[k] = piv[k] - tw[k] + add[k] + rw[k] * (tw[0] - piv[0]) + rw[3 + k] * (tw[1] - piv[1]) + rw[6 + k] * (tw[2] - piv[2]);
     for (int k = 0; k < 3; k++) out[12 + k] = base[12 + k] + (pm[3 * k] * d[0] + pm[3 * k + 1] * d[1] + pm[3 * k + 2] * d[2]) / sc;
@@ -91,12 +94,53 @@ void PoseTurn(uintptr_t actor) {
     const float id[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}, zero[3] = {0, 0, 0};
     bool any = false;
     bool ipOn = g_tune.itemPose != 0;   // 1.12.70 toggle
-    if (aw > 0.001f && (ip.armYaw != 0 || ip.armPitch != 0) && ipOn) {  // both arms about the chest (between the clavicles)
+    // 1.12.188: both arms only for the bow / slingshot (two-handed); hookshot / boomerang have the holding arm below
+    if (aw > 0.001f && s.item == IT_BOW && (ip.armYaw != 0 || ip.armPitch != 0) && ipOn) {  // both arms about the chest (between the clavicles)
         float rw[9], piv[3];
         WorldRot(face, ip.armYaw * aw * PI / 180, ip.armPitch * aw * PI / 180, rw);
-        for (int k = 0; k < 3; k++) piv[k] = (w[16 * s.clavL + 12 + k] + w[16 * s.clavR + 12 + k]) / 2;
+        // 1.12.188: the clavicles' joints from their locals now (the parent from the last calc), not their world positions
+        // from the last calc, which carried the last edit (the same feedback as the holding arm: over 60 deg it grew)
+        const float* sp = w + 16 * s.spine;
+        for (int k = 0; k < 3; k++) {
+            float j[2];
+            for (int a = 0; a < 2; a++) {
+                const float* l = P<const float>(lb + 0x60 * (a ? s.clavR : s.clavL) + 0x20);
+                j[a] = sp[12 + k] + sp[k] * l[12] + sp[4 + k] * l[13] + sp[8 + k] * l[14];
+            }
+            piv[k] = (j[0] + j[1]) / 2;
+        }
         for (int a = 0; a < 2; a++) EditBone(g_be[a], lb, a ? s.clavR : s.clavL, s.spine, rw, piv, zero);
         any = true;
+    }
+    // 1.12.187 (user: the boomerang behind his head could not be brought in front of his face): the holding arm alone,
+    // the upper arm at the shoulder, then the forearm at the elbow; world turns from his facing as the arm rows. The
+    // parents from the skeleton once per model (Clavicle -> Arm_1 -> Arm_2 expected; another parent: logged and used)
+    {
+        static uintptr_t parM = 0; static int par[4] = {-1, -1, -1, -1};  // Arm_1_L, Arm_2_L, Arm_1_R, Arm_2_R
+        if (parM != s.model) {
+            parM = s.model;
+            const int b[4] = {s.arm1L, s.arm2L, s.arm1R, s.arm2R}, want[4] = {s.clavL, s.arm1L, s.clavR, s.arm1R};
+            for (int k = 0; k < 4; k++) {
+                int p = b[k] >= 0 ? FindParent(b[k]) : -1;
+                par[k] = p >= 0 ? p : want[k];
+                if (p != want[k]) FP_LOG("[oot_first_person] holding arm: bone %d parent %d, expected %d: using %d", b[k], p, want[k], par[k]);
+            }
+        }
+        if (ipOn && aw > 0.001f && s.item >= 0 && (ip.upYaw != 0 || ip.upPitch != 0 || ip.foreYaw != 0 || ip.forePitch != 0)) {
+            bool L = ITEMS[s.item].hand == HAND_L;
+            int a1 = L ? s.arm1L : s.arm1R, a2 = L ? s.arm2L : s.arm2R, p1 = par[L ? 0 : 2], p2 = par[L ? 1 : 3];
+            float rw[9];
+            if (a1 >= 0 && p1 >= 0 && (ip.upYaw != 0 || ip.upPitch != 0)) {
+                WorldRot(face, ip.upYaw * aw * PI / 180, ip.upPitch * aw * PI / 180, rw);
+                EditBone(g_be[4], lb, a1, p1, rw, nullptr, zero);
+                any = true;
+            }
+            if (a2 >= 0 && p2 >= 0 && (ip.foreYaw != 0 || ip.forePitch != 0)) {
+                WorldRot(face, ip.foreYaw * aw * PI / 180, ip.forePitch * aw * PI / 180, rw);
+                EditBone(g_be[5], lb, a2, p2, rw, nullptr, zero);
+                any = true;
+            }
+        }
     }
     if (g_tune.shieldPose != 0 && s.shW > 0.001f && (sh.up != 0 || sh.fwd != 0 || sh.side != 0)) {  // shield arm, his drawn frame (side + = right)
         float k = s.shW / 100, add[3];
@@ -132,6 +176,10 @@ void PoseTurn(uintptr_t actor) {
     if (any) *P<u16>(s.model + 0x12) |= 0x100;
 }
 
+s32 BbIndex(uintptr_t bb, const char* name);  // 1.12.188 (below)
+#ifndef HOOKSHOT
+bool BbBoolHooked();  // hooks_switch.inc
+#endif
 // his blackboard and float indices (movement update), and the shield aim we hand the game: our view relative to his
 // drawn facing, share and limit per direction, eased by speed. Off: the game's own values pass
 void ShieldAim(uintptr_t actor) {
@@ -151,6 +199,16 @@ void ShieldAim(uintptr_t actor) {
     s.idxLR = Rd<s32>(x + 0x119c + 4 * 65); s.idxUD = Rd<s32>(x + 0x119c + 4 * 66);
     s.idxPitch = Rd<s32>(x + 0x119c + 4 * 39); s.idxHook = Rd<s32>(x + 0x119c + 4 * 86);
     s.bbLink = bb;
+    // 1.12.188 (user: first person only while really aiming): the game's IsAiming bool, its index by the blackboard's own
+    // name lookup (vt+0x300) once per blackboard; the value comes from its setter (OnBbBool)
+    if (bb != s.aimBb) {
+        s.aimBb = bb; s.isAim = false; s.isAimLog = false;
+        uintptr_t setter = Rd<uintptr_t>(Rd<uintptr_t>(bb) + 0x88);
+        s.aimIdx = setter == Main() + OFF_BB_BOOL && BbBoolHooked() ? BbIndex(bb, "IsAiming") : -1;
+        FP_LOG("[oot_first_person] aim flag: IsAiming index %d (setter main+%lx, hooked %d)%s", s.aimIdx, setter - Main(), BbBoolHooked(),
+               s.aimIdx >= 0 ? "" : ": the aim follows the states / clips");
+        if (s.aimIdx < 0 || s.aimIdx >= 4096) s.aimIdx = -1;
+    }
     static u64 last;
     u64 now = Ticks();
     float dt = last ? fminf(static_cast<float>(now - last) / TickFreq(), 0.1f) : 0.f;
@@ -166,6 +224,27 @@ void ShieldAim(uintptr_t actor) {
     s.shX += fminf(fmaxf(tx - s.shX, -st), st);
     s.shY += fminf(fmaxf(ty - s.shY, -st), st);
 }
+// 1.12.188: a blackboard's bool index by name (the blackboard's vt+0x300(bb, const char**)), -1 when not found
+s32 BbIndex(uintptr_t bb, const char* name) {
+    uintptr_t fn = Rd<uintptr_t>(Rd<uintptr_t>(bb) + 0x300);
+    if (!fn) return -1;
+#ifdef HOOKSHOT
+    size_t n = 0; while (name[n]) n++;
+    uintptr_t g1 = ToGuest(name, n + 1);
+    if (!g1) return -1;   // (outside a detour)
+    uintptr_t g2 = ToGuest(&g1, sizeof g1);
+    if (!g2) return -1;
+    return static_cast<s32>(CallGuest(fn, bb, g2).x0);
+#else
+    const char* nm = name;
+    return reinterpret_cast<s32 (*)(uintptr_t, const char**)>(fn)(bb, &nm);
+#endif
+}
+// 1.12.188: the game's write of a blackboard bool (every blackboard, any thread): Link's IsAiming kept, nothing changed
+void OnBbBool(uintptr_t bb, s32 idx, bool v) {
+    if (bb && bb == s.aimBb && idx >= 0 && idx == s.aimIdx) s.isAim = v;
+}
+bool AimFlagOn() { return g_tune.aimFlag != 0 && s.aimIdx >= 0 && s.aimBb && s.aimBb == s.bbLink; }
 // the game's write of a blackboard float (every blackboard, any thread): Link's two shield ratios replaced by ours
 float OnBbFloat(uintptr_t bb, s32 idx, float v) {
     if (!bb || bb != s.bbLink || idx < 0 || (idx != s.idxLR && idx != s.idxUD)) return v;

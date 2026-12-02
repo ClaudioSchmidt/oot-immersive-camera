@@ -11,6 +11,8 @@ HOOK_DEFINE_INLINE(ViewHook) { static void Callback(exl::hook::InlineCtx* ctx) {
 HOOK_DEFINE_INLINE(SprintStartHook) { static void Callback(exl::hook::InlineCtx* ctx) { if (SprintWant(ctx->X[19])) ctx->X[10] |= SPRINT_BIT; } };
 HOOK_DEFINE_INLINE(SprintKeepHook) { static void Callback(exl::hook::InlineCtx* ctx) { if (SprintWant(ctx->X[19])) ctx->X[8] |= SPRINT_BIT; } };
 HOOK_DEFINE_INLINE(NpadHook) { static void Callback(exl::hook::InlineCtx* ctx) { OnNpadLoop(ctx->X[22], ctx->X[29]); } };
+HOOK_DEFINE_TRAMPOLINE(BbBoolHook) { static void Callback(uintptr_t bb, s32 idx, bool v) { OnBbBool(bb, idx, v); Orig(bb, idx, v); } };  // 1.12.188
+bool BbBoolHooked() { return true; }
 HOOK_DEFINE_TRAMPOLINE(BbFloatHook) { static void Callback(uintptr_t bb, s32 idx, float v) { Orig(bb, idx, OnBbFloat(bb, idx, v)); } };
 // snap to target: the PlayerGameParam getters (param -> float*); the hook is a branch at their entry, so the return
 // address is the game's call (SnapParam picks the 3 game calls by it)
@@ -132,6 +134,7 @@ extern "C" void exl_main(void* x0, void* x1) {
     ViewHook::InstallAtOffset(OFF_HOOK_VIEW);
     PlayerCamHook::InstallAtOffset(OFF_HOOK_PCAM);
     BbFloatHook::InstallAtOffset(OFF_BB_FLOAT);  // 1.10.77
+    BbBoolHook::InstallAtOffset(OFF_BB_BOOL);    // 1.12.188 IsAiming
     NpadHook::InstallAtOffset(OFF_HOOK_NPAD);    // 1.12.9
     if (g_snapOk) { SnapDistHook::InstallAtOffset(OFF_SNAP_DIST); SnapAngleHook::InstallAtOffset(OFF_SNAP_ANGLE); }  // snap to target
     if (g_sprintOk) { SprintStartHook::InstallAtOffset(OFF_SPRINT_START); SprintKeepHook::InstallAtOffset(OFF_SPRINT_KEEP); }  // 1.12.113

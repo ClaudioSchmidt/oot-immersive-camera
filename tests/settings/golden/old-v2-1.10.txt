@@ -216,6 +216,7 @@ look_smoothing = 75
 stick_dead_zone = 15
 invert_up_down = 0
 invert_left_right = 0
+aim_speed = 100
 head_bob = 100
 level_horizon = 0
 eye_height = 0
@@ -270,9 +271,11 @@ first_person = 0
 
 
 [age young]
-# [item bow] (young: slingshot) / [item hookshot] / [item boomerang]: arm_turn / arm_tilt deg (both arms about
-# the chest, + left / + up), item_turn_x / y / z deg and item_shift_x / y / z cm (the item's own axes; the hand
-# is fixed per item since 1.12.78, a hand line is ignored). [shield]: follow_x / up / down % of the view's angle,
+# [item bow] (young: slingshot) / [item hookshot] / [item boomerang]: arm_turn / arm_tilt deg (bow only: both arms
+# about the chest, + left / + up), upper_arm_turn / _tilt and forearm_turn / _tilt deg (the holding arm at the
+# shoulder / elbow, + left / + up; written when not 0), item_turn_x / y / z deg and item_shift_x / y / z cm
+# (the item's own axes; the hand is fixed per item since 1.12.78, a hand line is ignored). [shield]: follow_x /
+# up / down % of the view's angle,
 # limit_* deg (<= 50), speed deg/s (0 = at once), shift_up / fwd / side cm (his right arm)
 # Other items (only the ones you added): [item <word>] with item_*, applied while he holds it:
 # bottle_drink / _catch / _out / _fill / _show, bottle, deku_stick, sword, biggoron, hammer, fishing_rod,
@@ -287,8 +290,6 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item hookshot]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
@@ -296,8 +297,6 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item boomerang]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
@@ -865,8 +864,6 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item hookshot]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
@@ -874,8 +871,6 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item boomerang]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
