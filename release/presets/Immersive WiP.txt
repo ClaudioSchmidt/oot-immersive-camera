@@ -87,7 +87,7 @@ ztarget_pitch_offset = 0
 # binding or the zoom used that press (buttons may be none)
 first_person = R3 hold 0.8 0
 menu = none hold 0.2 0
-walk = none double 0.29 16
+walk = none double 0.29 18
 sprint = L3 tap 0.35 17
 zoom = R3 hold 0.5 0
 recenter = R3 tap 0.3 0
@@ -107,31 +107,31 @@ recenter = R3 tap 0.3 0
 # third_person_horse: 1 = on the horse the camera behind him takes the third_person_*_horse lines (as those without
 # _horse; *_horse_young: young Link's), 0 = the same as on the ground (a file without them: 0)
 mode = immersive
-aim_first_person = 1
-third_person_dist = 1
-third_person_height = 0.15
-third_person_side = 0.35
+aim_first_person = 0
+third_person_dist = 2.22
+third_person_height = 0.1
+third_person_side = 0.4
 third_person_fov = 50
 third_person_game_eye = 0
 third_person_tilt = 0
 third_person_walls = 1
 third_person_lag = 0.3
 third_person_horse = 0
-third_person_dist_horse = 1
-third_person_height_horse = 0.1
-third_person_side_horse = 0.25
+third_person_dist_horse = 2.5
+third_person_height_horse = 0.6
+third_person_side_horse = 0
 third_person_tilt_horse = 0
-third_person_lag_horse = 0.3
-third_person_dist_young = 1.9
-third_person_height_young = 0.15
-third_person_side_young = 0.35
+third_person_lag_horse = 0
+third_person_dist_young = 1.918
+third_person_height_young = 0.1
+third_person_side_young = 0.4
 third_person_tilt_young = 0
-third_person_dist_horse_young = 1
-third_person_height_horse_young = 0.1
-third_person_side_horse_young = 0.25
+third_person_dist_horse_young = 2.5
+third_person_height_horse_young = 0.6
+third_person_side_horse_young = 0
 third_person_tilt_horse_young = 0
 third_person_camera = ours
-game_camera_dist = 4.803
+game_camera_dist = 2.738
 game_camera_height = 0
 game_camera_side = 0
 game_camera_tilt = 0
@@ -151,7 +151,7 @@ zoom_wheel = 1
 zoom_first_person = 1
 zoom_wheel_step = 0.3
 zoom_min = 1
-zoom_max = 5.6
+zoom_max = 6
 zoom_stick = 50
 crosshair_color = 255 255 255 204
 # menu_input: 1 = the controller keeps playing the game while the menu is open, 0 = the game gets no input
@@ -216,6 +216,7 @@ look_smoothing = 0
 stick_dead_zone = 15
 invert_up_down = 0
 invert_left_right = 0
+aim_speed = 100
 head_bob = 60
 level_horizon = 0
 eye_height = 0
@@ -237,8 +238,8 @@ head_turn_speed = 360
 # show_head: 1 = his head drawn in third person; turn_*: the turn hold (Debug tab)
 # mouse_aim 1 / 0, mouse_aim_sens deg per count, aim_loop_*: the mouse aim loop (Debug); edit_*: the Debug tab's
 # Body edits (1 on, 0 off); log: 0 off .. 5 (4 = Record trace log, it stays on at the next start)
-game_cam_dist = 2.05
-game_cam_pitch_min = 25
+game_cam_dist = 0
+game_cam_pitch_min = 0
 turn_time = 2
 turn_fade = 6
 turn_step = 25
@@ -250,8 +251,8 @@ turn_arms = 1
 turn_legs = 1
 turn_calm = 0.6
 aim_turn_speed = 6
-aim_shot_right = 0
-aim_shot_up = 0
+aim_shot_right = 2
+aim_shot_up = -3
 mouse_aim_sens = 0.08
 aim_loop_damping = 0.03
 aim_loop_dead = 0.3
@@ -266,13 +267,21 @@ log = 0
 show_head = 1
 # first_person: 1 = first person on at the start; kept by itself in oot_immersive_camera_state.txt since 1.12.78
 # (written on every change); this line counts only while that file is missing
-first_person = 0
+first_person = 1
+
+[slot young_third]
+snap_to_target = 0
+
+[slot adult_third]
+snap_to_target = 0
 
 
 [age young]
-# [item bow] (young: slingshot) / [item hookshot] / [item boomerang]: arm_turn / arm_tilt deg (both arms about
-# the chest, + left / + up), item_turn_x / y / z deg and item_shift_x / y / z cm (the item's own axes; the hand
-# is fixed per item since 1.12.78, a hand line is ignored). [shield]: follow_x / up / down % of the view's angle,
+# [item bow] (young: slingshot) / [item hookshot] / [item boomerang]: arm_turn / arm_tilt deg (bow only: both arms
+# about the chest, + left / + up), upper_arm_turn / _tilt and forearm_turn / _tilt deg (the holding arm at the
+# shoulder / elbow, + left / + up; written when not 0), item_turn_x / y / z deg and item_shift_x / y / z cm
+# (the item's own axes; the hand is fixed per item since 1.12.78, a hand line is ignored). [shield]: follow_x /
+# up / down % of the view's angle,
 # limit_* deg (<= 50), speed deg/s (0 = at once), shift_up / fwd / side cm (his right arm)
 # Other items (only the ones you added): [item <word>] with item_*, applied while he holds it:
 # bottle_drink / _catch / _out / _fill / _show, bottle, deku_stick, sword, biggoron, hammer, fishing_rod,
@@ -287,8 +296,6 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item hookshot]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
@@ -296,14 +303,16 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item boomerang]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
 item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
+upper_arm_turn = -80
+upper_arm_tilt = -80
+forearm_turn = 60
+forearm_tilt = -80
 [shield]
 follow_x = 100
 follow_up = 50
@@ -314,7 +323,7 @@ limit_up = 50
 limit_down = 50
 speed = 600
 shift_up = -2.6
-shift_fwd = 5.4
+shift_fwd = 8
 shift_side = 0
 
 [group roll]
@@ -324,8 +333,8 @@ follow_x = 100
 follow_y = 100
 follow_tilt = 100
 limit = 0
-fade_in = 0.15
-glide_back = 0.4
+fade_in = 0
+glide_back = 0.05
 end_look = before
 stick = free
 cam_pos = head
@@ -337,6 +346,10 @@ cam_turn = 0
 calm = 50
 lean = 100
 head_turn = animation
+[state Rolling]
+end_look = before
+glide_start = 0
+glide_end = 0
 [state SideStep]
 mode = normal
 [state SideStepLand]
@@ -641,12 +654,6 @@ cam_turn = 0
 calm = 50
 lean = 100
 head_turn = animation
-[state SwimHangClimb]
-mode = glued
-end_look = head
-stick = off
-rc_when = after
-rc_wait = 0
 
 [group climb]
 # states: ClamberJump CliffHold CliffHoldBack CliffHoldBackFall CliffHoldFall CliffHoldJump ClimbEd ClimbJump ClimbJumpFail ClimbMove ClimbMoveUpEd ClimbSt ClimbWait FootClamber GroundDownToWall HandClamber LadderDownEd LadderDownSt LadderJump LadderLand LadderUpEd LadderUpReadySt
@@ -948,12 +955,25 @@ calm = 50
 lean = 100
 head_turn = view
 
+[clip Cliff_HoldBack_St]
+cam_tilt = 10
+cam_turn = 15
+
+[clip Cliff_ClimbBack_Ed]
+end_look = head
+cam_fwd = -10
+cam_tilt = -30
+cam_turn = 20
+
+[clip Cliff_HoldBack]
+stick = neck
+cam_tilt = 10
+cam_turn = 15
+neck_left = 75
+neck_right = 75
+
 [clip Hammer_Attack_Vertical_AdvanceZero]
 mode = glued
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip LSword_Attack_Horizontal3_From_L]
 mode = normal
@@ -961,10 +981,6 @@ mode = normal
 [clip Wait_Critical]
 mode = normal
 head_turn = animation
-
-[clip Cliff_HoldBack_St]
-cam_tilt = 10
-cam_turn = 15
 
 [clip Sword_Attack_Jump_Land_HylianShield]
 mode = glued
@@ -978,12 +994,6 @@ end_look = head
 
 [clip Cliff_Climb_Ed]
 cam_up = 0
-cam_fwd = -10
-cam_tilt = -30
-cam_turn = 20
-
-[clip Cliff_ClimbBack_Ed]
-end_look = head
 cam_fwd = -10
 cam_tilt = -30
 cam_turn = 20
@@ -1002,6 +1012,10 @@ cam_fwd = -10
 [clip Evt_Door_Shutter]
 mode = glued
 
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
+
 [clip Horse_Dismount_Fall]
 mode = glued
 stick = off
@@ -1010,13 +1024,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-
-[clip Cliff_HoldBack]
-stick = neck
-cam_tilt = 10
-cam_turn = 15
-neck_left = 75
-neck_right = 75
 
 
 [age adult]
@@ -1030,8 +1037,6 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item hookshot]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
@@ -1039,8 +1044,6 @@ item_shift_x = 0
 item_shift_y = 0
 item_shift_z = 0
 [item boomerang]
-arm_turn = 0
-arm_tilt = 0
 item_turn_x = 0
 item_turn_y = 0
 item_turn_z = 0
@@ -1057,7 +1060,7 @@ limit_up = 25
 limit_down = 50
 speed = 0
 shift_up = 0
-shift_fwd = 0
+shift_fwd = 8
 shift_side = 0
 
 [group roll]
@@ -1066,8 +1069,8 @@ follow_x = 100
 follow_y = 100
 follow_tilt = 100
 limit = 0
-fade_in = 0.15
-glide_back = 0.4
+fade_in = 0
+glide_back = 0.05
 end_look = before
 stick = free
 cam_pos = head
@@ -1079,6 +1082,10 @@ cam_turn = 0
 calm = 50
 lean = 100
 head_turn = animation
+[state Rolling]
+end_look = before
+glide_start = 0
+glide_end = 0
 [state SideStep]
 mode = normal
 [state SideStepLand]
@@ -1371,12 +1378,6 @@ cam_turn = 0
 calm = 50
 lean = 100
 head_turn = animation
-[state SwimHangClimb]
-mode = glued
-end_look = head
-stick = off
-rc_when = after
-rc_wait = 0
 
 [group climb]
 mode = glued
@@ -1662,12 +1663,25 @@ calm = 50
 lean = 100
 head_turn = view
 
+[clip Cliff_HoldBack_St]
+cam_tilt = 10
+cam_turn = 15
+
+[clip Cliff_ClimbBack_Ed]
+end_look = head
+cam_fwd = -10
+cam_tilt = -30
+cam_turn = 20
+
+[clip Cliff_HoldBack]
+stick = neck
+cam_tilt = 10
+cam_turn = 15
+neck_left = 75
+neck_right = 75
+
 [clip Hammer_Attack_Vertical_AdvanceZero]
 mode = glued
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip LSword_Attack_Horizontal3_From_L]
 mode = glued
@@ -1678,10 +1692,6 @@ head_turn = animation
 [clip Wait_Critical]
 mode = normal
 head_turn = animation
-
-[clip Cliff_HoldBack_St]
-cam_tilt = 10
-cam_turn = 15
 
 [clip Sword_Attack_Jump_Land_HylianShield]
 mode = glued
@@ -1695,12 +1705,6 @@ end_look = head
 
 [clip Cliff_Climb_Ed]
 cam_up = 0
-cam_fwd = -10
-cam_tilt = -30
-cam_turn = 20
-
-[clip Cliff_ClimbBack_Ed]
-end_look = head
 cam_fwd = -10
 cam_tilt = -30
 cam_turn = 20
@@ -1719,6 +1723,10 @@ cam_fwd = -10
 [clip Evt_Door_Shutter]
 mode = glued
 
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
+
 [clip Horse_Dismount_Fall]
 mode = glued
 stick = off
@@ -1727,13 +1735,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-
-[clip Cliff_HoldBack]
-stick = neck
-cam_tilt = 10
-cam_turn = 15
-neck_left = 75
-neck_right = 75
 
 [clip LockOn_Caution_To_Wait]
 mode = normal
@@ -1745,6 +1746,25 @@ mode = glued
 [age young_third]
 # third person: the settings that apply while the camera is behind him (Camera Mode: Third Person);
 # [item] / [shield] only where they differ from first person (the others: as first person)
+[item boomerang]
+item_turn_x = 0
+item_turn_y = 0
+item_turn_z = 0
+item_shift_x = 0
+item_shift_y = 0
+item_shift_z = 0
+[shield]
+follow_x = 100
+follow_up = 50
+follow_down = 100
+limit_left = 50
+limit_right = 30
+limit_up = 50
+limit_down = 50
+speed = 600
+shift_up = -2.6
+shift_fwd = 5.4
+shift_side = 0
 
 [group roll]
 mode = glued
@@ -2309,7 +2329,7 @@ head_turn = view
 neck_left = 35
 neck_down = 50
 neck_right = 35
-rc_on = 1
+rc_on = 0
 rc_when = while
 rc_start = 1
 rc_again = 0
@@ -2360,12 +2380,25 @@ lean = 100
 head_turn = view
 game_camera = on
 
+[clip Cliff_HoldBack_St]
+cam_tilt = 10
+cam_turn = 15
+
+[clip Cliff_ClimbBack_Ed]
+end_look = head
+cam_fwd = -10
+cam_tilt = -30
+cam_turn = 20
+
+[clip Cliff_HoldBack]
+stick = neck
+cam_tilt = 10
+cam_turn = 15
+neck_left = 75
+neck_right = 75
+
 [clip Hammer_Attack_Vertical_AdvanceZero]
 mode = glued
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip LSword_Attack_Horizontal3_From_L]
 mode = normal
@@ -2373,10 +2406,6 @@ mode = normal
 [clip Wait_Critical]
 mode = normal
 head_turn = animation
-
-[clip Cliff_HoldBack_St]
-cam_tilt = 10
-cam_turn = 15
 
 [clip Sword_Attack_Jump_Land_HylianShield]
 mode = glued
@@ -2394,17 +2423,15 @@ cam_fwd = -10
 cam_tilt = -30
 cam_turn = 20
 
-[clip Cliff_ClimbBack_Ed]
-end_look = head
-cam_fwd = -10
-cam_tilt = -30
-cam_turn = 20
-
 [clip Wall_Climb_Up_Ed]
 end_look = head
 
 [clip Evt_Door_Shutter]
 mode = glued
+
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
 
 [clip Horse_Dismount_Fall]
 mode = glued
@@ -2415,13 +2442,6 @@ mode = glued
 end_look = head
 stick = off
 
-[clip Cliff_HoldBack]
-stick = neck
-cam_tilt = 10
-cam_turn = 15
-neck_left = 75
-neck_right = 75
-
 [clip Evt_Talk_Random_A]
 mode = normal
 head_turn = animation
@@ -2431,6 +2451,18 @@ game_camera = off
 [age adult_third]
 # third person: the settings that apply while the camera is behind him (Camera Mode: Third Person);
 # [item] / [shield] only where they differ from first person (the others: as first person)
+[shield]
+follow_x = 100
+follow_up = 100
+follow_down = 100
+limit_left = 50
+limit_right = 50
+limit_up = 25
+limit_down = 50
+speed = 0
+shift_up = 0
+shift_fwd = 0
+shift_side = 0
 
 [group roll]
 mode = glued
@@ -2989,7 +3021,7 @@ head_turn = view
 neck_left = 35
 neck_down = 50
 neck_right = 35
-rc_on = 1
+rc_on = 0
 rc_when = while
 rc_start = 1
 rc_again = 0
@@ -3040,12 +3072,25 @@ lean = 100
 head_turn = view
 game_camera = on
 
+[clip Cliff_HoldBack_St]
+cam_tilt = 10
+cam_turn = 15
+
+[clip Cliff_ClimbBack_Ed]
+end_look = head
+cam_fwd = -10
+cam_tilt = -30
+cam_turn = 20
+
+[clip Cliff_HoldBack]
+stick = neck
+cam_tilt = 10
+cam_turn = 15
+neck_left = 75
+neck_right = 75
+
 [clip Hammer_Attack_Vertical_AdvanceZero]
 mode = glued
-
-[clip Equip_On_Bow]
-mode = normal
-end_look = before
 
 [clip LSword_Attack_Horizontal3_From_L]
 mode = glued
@@ -3056,10 +3101,6 @@ head_turn = animation
 [clip Wait_Critical]
 mode = normal
 head_turn = animation
-
-[clip Cliff_HoldBack_St]
-cam_tilt = 10
-cam_turn = 15
 
 [clip Sword_Attack_Jump_Land_HylianShield]
 mode = glued
@@ -3077,17 +3118,15 @@ cam_fwd = -10
 cam_tilt = -30
 cam_turn = 20
 
-[clip Cliff_ClimbBack_Ed]
-end_look = head
-cam_fwd = -10
-cam_tilt = -30
-cam_turn = 20
-
 [clip Wall_Climb_Up_Ed]
 end_look = head
 
 [clip Evt_Door_Shutter]
 mode = glued
+
+[clip Equip_On_Bow]
+mode = normal
+end_look = before
 
 [clip Horse_Dismount_Fall]
 mode = glued
@@ -3097,13 +3136,6 @@ stick = off
 mode = glued
 end_look = head
 stick = off
-
-[clip Cliff_HoldBack]
-stick = neck
-cam_tilt = 10
-cam_turn = 15
-neck_left = 75
-neck_right = 75
 
 [clip LockOn_Caution_To_Wait]
 mode = normal

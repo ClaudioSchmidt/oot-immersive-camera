@@ -14,10 +14,10 @@
 // [[model+0xf8]+0x20] + i*0x40 (4x4 column-major, + origin shift model+0x2d0 when model+0x2fc bit 8);
 // bone names in the bfres skeleton dict [[[[[model+0xd8]+0x60]+0x10]+0x18]+8]. Head axes: X up the neck, Y face.
 // No keys: values in struct Tune, changed live with tools/tune.py.
-#define FP_RELEASE "0.12.0"   // the release version: the menu's title, the Mod Menu's mod list (Switch) and mod.txt (PC)
+#define FP_RELEASE "0.12.1"   // the release version: the menu's title, the Mod Menu's mod list (Switch) and mod.txt (PC)
 #define FP_DEFAULT_PRESET "Immersive WiP"   // 1.12.136 (user): the first start (no settings file) loads this preset, if there
 extern const char g_fpDefaultPreset[] = FP_DEFAULT_PRESET;   // for hookshot/hs_rt.cpp (another file)
-#define FP_VERSION "1.12.194"   // the build counter: only in the log line at start (both platforms), after FP_RELEASE
+#define FP_VERSION "1.12.195"   // the build counter: only in the log line at start (both platforms), after FP_RELEASE
 #include "platform.hpp"
 #include <cmath>
 #include <cstdio>
