@@ -214,13 +214,24 @@ void CoreFree(const Pad& pad, u64 now, bool manual, float since, bool follow) {
             if (e.again == 0 && fabsf(Wrap(f - c.uY)) < 0.02f && (e.level <= 0 || fabsf(tp - c.uP) < 0.02f)) s.afterEnt = false;
         } else if (e.start == 0 && e.again == 0) s.afterEnt = false;
     }
-    // 1.12.177: the re-center button with our view on (view.inc rcFire): toward his facing and pitchHome on the
-    // entries' default line (RC_EDEF: 120 deg/s, the General tab's softness); you looking ends it
+    // 1.12.177: the re-center button with our view on (view.inc rcFire): toward his facing and pitchHome; you looking
+    // ends it. GameBanana feedback 2026-12-06 (too slow next to Z-targeting): a glide of Re-center time (rcBtnTime) s
+    // whatever the angle, on the General tab's softness, no rcCap (was RC_EDEF: 120 deg/s, at most rcCap per view).
+    // Each view moves the share of what is left that the glide curve gives, so a target that moves (he turns) is met
     if (s.rcBtn) {
         if (manual) s.rcBtn = false;
         else if (!c.rcRan) {
-            CoreRcStep(f, tp, RC_EDEF, "by the button");
-            if (fabsf(Wrap(f - c.uY)) < 0.02f && fabsf(tp - c.uP) < 0.02f) s.rcBtn = false;
+            float T = fminf(fmaxf(g_tune.rcBtnTime, 0.f), 2.f), e0 = s.rcBtnEl, e1 = e0 + c.dt;
+            float a = SoftOf(-1, false), b = SoftOf(-1, true);
+            float p0 = T > 0 ? Glide(e0 / T, a, b) : 0.f, p1 = T > 0 ? Glide(e1 / T, a, b) : 1.f;
+            float share = p0 < 1 && p1 < 1 ? (p1 - p0) / (1 - p0) : 1.f;
+            c.uY = Wrap(c.uY + Wrap(f - c.uY) * share); c.uP += (tp - c.uP) * share;
+            s.rcBtnEl = e1; c.rcRan = true;
+            GlideNote("re-center by the button", e1, p1, 4);
+            if (share >= 1.f) {
+                s.rcBtn = false;
+                if (g_tune.log != 0) FP_LOG("[oot_first_person] re-center by the button: done after %.2f s", static_cast<double>(e1));
+            }
         }
     }
 }

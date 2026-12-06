@@ -15,6 +15,14 @@ PC (Hookshot / Triforce)
 2. Open  mods\Immersive Camera\head-patch  and double-click  "Hide head parts.bat".
 3. Wait for "Done" (or "Already patched"). Start the game.
 
+PC (Longshot launcher, game folder ...\builds\default)
+The game there reads these files from the profile's mods folder, not the game folder: the tool finds it by itself
+and writes into  <version folder>\profile\mods\Immersive Camera\romfs .
+- Built from a dump: steps 1 to 3 above.
+- Built from a .nup file: the tool offers to unpack it with the launcher's Longshot.exe (about 26 GB, 30 GB free
+  needed, a few minutes) into a temporary folder it deletes again. Or unpack it yourself and pass --romfs:
+     "<version folder>\Longshot.exe" extract-romfs --game "<your .nup>" --out "<folder>"
+
 SWITCH / EMULATOR
 1. Open the mod folder  immersive-camera\head-patch  on your PC and double-click  "Hide head parts.bat".
 2. When asked, drag the romfs folder of your dumped game (the folder with Model, Pack, System) into the window,

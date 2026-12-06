@@ -516,9 +516,46 @@ void D_fov(void* proj, u64 mgr) {
     }
     o_fov(proj, mgr);
 }
+// Longshot nightly (seen in nightly-1179; hos_oot_fov and hos_mouse_camera gone): the camera code is Rust. Its names
+// carry the crate's hash, so they are looked up exactly and only when the old symbols are missing; a build with another
+// hash finds neither and runs as on a port without them (logged).
+// Field of view: the lens site (engine::on_camera_lens, the old hos_site_camera_lens) calls lens_by(&ctx, scale,
+// picture): scale = the port's Field of view (lens::SCALE, 1 = off) times the gameplay camera's fovy (guest v0, ctx
+// +0x110), then a camera API override (fov_hook), then the picture factor (16:9 / window aspect on narrower windows).
+// In first person scale 1 goes in: no Field of view scaling, as hos_oot_fov skipped; the override and the picture
+// factor stay.
+const char* const SYM_LENS_BY = "_RNvNtNtCs9ufMulZCz3R_9game_core6camera4lens7lens_by";
+typedef void (*LensFn)(void* site, float scale, float picture);
+LensFn o_lens;
+void D_lens(void* site, float scale, float picture) {
+    if (g_state == 1 && (HsFpOn() || HsGcFovOn())) {
+        static u32 n = 0;
+        if (HsGcFovOn() && ++n % 120 == 0) {
+            u64 ctx = site ? *static_cast<u64*>(site) : 0, mgr = ctx ? *reinterpret_cast<u64*>(ctx + 0x98) : 0;
+            HsLog("[oot_first_person] fov hook: lens scale %.2f skipped for the game camera's own field of view, mgr fovy %.1f",
+                  scale, mgr ? Rd<float>(mgr + 0x13c) * 57.2958f : 0.f);
+        }
+        scale = 1.f;
+    }
+    o_lens(site, scale, picture);
+}
 typedef void (*MouseCamFn)(u64 cam);
 MouseCamFn o_mcam;
 volatile int* g_targetOk;   // Hookshot / Longshot re-seed from it; Triforce's mouse camera has none (1.10.71)
+// Longshot nightly: game_core::camera::mouse::update(cam) is the old hos_mouse_camera (same yaw / pitch, same target it
+// keeps, re-seeded from the camera when its target_ok is clear). target_ok is in a Rust static now; the update clears
+// it when hos_mouse_cam_ran(state) answers 1 (camera state 3 / 4, 150 ms without a run). PortReseed makes that call
+// answer 1 once, inside the update D_mcam runs (t_reseed)
+const char* const SYM_MOUSE_UPDATE = "_RNvNtNtCs9ufMulZCz3R_9game_core6camera5mouse6update";
+typedef int (*MouseRanFn)(int state);
+MouseRanFn o_camRan;
+thread_local bool t_reseed;
+int D_camRan(int state) {
+    int r = o_camRan(state);
+    if (t_reseed) { t_reseed = false; return 1; }
+    return r;
+}
+void PortReseed() { if (g_targetOk) *g_targetOk = 0; else if (o_camRan) t_reseed = true; }
 float g_mouseYaw, g_mousePitch;   // rad, gathered for the next view update
 // 1.10.71 aim diagnostic (phase 9 step 5): while aiming the ports' mouse camera leaves the aim camera's state alone
 // (the mouse becomes the right stick, capped). Log the camera state / yaw / pitch and the mouse counts every 10 calls;
@@ -554,9 +591,10 @@ void D_mcam(u64 cam) {
             float y = y0 + t;
             if (y > 180) y -= 360; else if (y < -180) y += 360;
             *P<float>(cam + 0x1a4) = y;
-            if (g_targetOk) *g_targetOk = 0;
+            PortReseed();
         }
         o_mcam(cam);
+        t_reseed = false;   // (the update may not have asked: camera state not 3 / 4)
         if (t != 0) {
             static u32 n = 0;
             if (++n % 20 == 0) HsLog("[oot_first_person] gc follow: yaw %.2f + %.2f -> port %.2f st %u", y0, t, Rd<float>(cam + 0x1a4), Rd<u32>(cam + 0x204));
@@ -569,10 +607,10 @@ void D_mcam(u64 cam) {
     float* yaw = P<float>(cam + 0x1a4); float* pit = P<float>(cam + 0x18c);
     float lo = Rd<float>(cam + 0x178), hi = Rd<float>(cam + 0x17c);
     float y0 = *yaw, p0 = *pit;
-    if (g_targetOk) *g_targetOk = 0;
+    PortReseed();
     g_calDx = g_calDy = 0; g_calOn = true;
     o_mcam(cam);
-    g_calOn = false;
+    g_calOn = false; t_reseed = false;
     float dy = *yaw - y0, dp = *pit - p0;
     if (dy > 180) dy -= 360; else if (dy < -180) dy += 360;
     (void)lo; (void)hi;
@@ -776,10 +814,23 @@ bool Init(const char* modDir) {
         g_take = reinterpret_cast<MouseTakeFn>(api->HostSym("hos_mouse_take"));
         g_give = reinterpret_cast<MouseGiveFn>(api->HostSym("hos_mouse_give_back"));
         if (!g_take || !g_give) g_take = nullptr, g_give = nullptr;
+        bool rustMouse = false;
+        if (!mc) {   // Longshot nightly: its Rust mouse camera, only with the re-seed (without it the update writes the
+            // target it kept, and the turn read back would be the gap to our view)
+            u64 upd = api->HostSym(SYM_MOUSE_UPDATE), ran = api->HostSym("hos_mouse_cam_ran");
+            if (upd && ran) o_camRan = reinterpret_cast<MouseRanFn>(api->HookHost("immersive-camera", ran, reinterpret_cast<void*>(D_camRan)));
+            if (o_camRan) { mc = upd; rustMouse = true; }
+            else HsLog("mouse: hos_mouse_camera missing; mouse::update %s, hos_mouse_cam_ran %s", upd ? "found" : "not found",
+                       ran ? "found but not hooked" : "not found");
+        }
         o_mcam = mc ? reinterpret_cast<MouseCamFn>(api->HookHost("immersive-camera", mc, reinterpret_cast<void*>(D_mcam))) : nullptr;
-        HsLog("mouse: %s (target_ok %s, mouse take %s)", o_mcam ? "the port's Native mouse camera turns the first-person view (its Mouse camera option on)"
-                                  : "hos_mouse_camera not found: in first person the mouse works only as the right stick",
-              g_targetOk ? "yes" : "no", g_take ? "yes" : "no");
+        if (rustMouse)
+            HsLog("mouse: %s", o_mcam ? "the port's Native mouse camera turns the first-person view (its Mouse camera option on; Longshot's game_core::camera::mouse::update, re-seed through hos_mouse_cam_ran)"
+                                      : "game_core::camera::mouse::update not hooked: in first person the mouse works only as the right stick");
+        else
+            HsLog("mouse: %s (target_ok %s, mouse take %s)", o_mcam ? "the port's Native mouse camera turns the first-person view (its Mouse camera option on)"
+                                      : "hos_mouse_camera not found: in first person the mouse works only as the right stick",
+                  g_targetOk ? "yes" : "no", g_take ? "yes" : "no");
         u64 mt = api->HostSym("hos_mouse_take");   // 1.12.57: g_take becomes the original behind D_take
         MouseTakeFn ot = (mt && g_take) ? reinterpret_cast<MouseTakeFn>(api->HookHost("immersive-camera", mt, reinterpret_cast<void*>(D_take))) : nullptr;
         if (ot) { g_take = ot; g_takeHooked = true; }
@@ -787,8 +838,15 @@ bool Init(const char* modDir) {
                                             : "hos_mouse_take not hooked: aiming keeps Triforce's mouse stick");
         u64 fv = api->HostSym("hos_oot_fov");
         o_fov = fv ? reinterpret_cast<FovFn>(api->HookHost("immersive-camera", fv, reinterpret_cast<void*>(D_fov))) : nullptr;
-        HsLog("fov: %s", o_fov ? "Hookshot's Field of view applies to third person, fov (tune) to first person"
-                                : "hos_oot_fov not hooked: Hookshot's Field of view also scales first person");
+        u64 lb = fv ? 0 : api->HostSym(SYM_LENS_BY);   // Longshot nightly: the lens with the port's scale
+        o_lens = lb ? reinterpret_cast<LensFn>(api->HookHost("immersive-camera", lb, reinterpret_cast<void*>(D_lens))) : nullptr;
+        if (o_fov || fv)
+            HsLog("fov: %s", o_fov ? "Hookshot's Field of view applies to third person, fov (tune) to first person"
+                                    : "hos_oot_fov not hooked: Hookshot's Field of view also scales first person");
+        else
+            HsLog("fov: %s", o_lens ? "Longshot's Field of view (camera::lens::lens_by scale) applies to third person, fov (tune) to first person"
+                             : lb ? "camera::lens::lens_by not hooked: the port's Field of view also scales first person"
+                                  : "neither hos_oot_fov nor camera::lens::lens_by found: the port's Field of view (if any) also scales first person");
     }
     if (!ok) g_state = -1;   // the detours that did install only pass through
     HsLog("1.12.58 (Hookshot): %s", ok ? "hooks installed" : "HOOKS MISSING: off");

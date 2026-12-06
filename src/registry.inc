@@ -215,6 +215,9 @@ const Setting SET[] = {
      Sl("Longest distance", "The farthest the stick / wheel moves the camera out.", MT_CTRL, MS_ZOOM, 6, LV_ADV, 3, 6, "%.1f m")},
     {"zoom_stick", TN(zoomStick), SB_V6, 100, 0, 20, 90, 0, nullptr, 0,
      Pct("Stick push to leave first person", "Zoom button held in first person: how far the right stick must go down before the view leaves first person. The zoom itself starts at once.", MT_CTRL, MS_ZOOM, 7, LV_ADV, 20, 90)},
+    // GameBanana feedback 2026-12-06: the re-center button's time with the mod's view (Controls > Buttons, under the walk speeds)
+    {"recenter_time", TN(rcBtnTime), SB_V6, 1, 0, 0, 1.5f, 0, nullptr, 0,
+     Sl("Re-center time", "Re-center button with the mod's camera: seconds to turn the view behind him, about as fast as Z-targeting. 0 = at once. The game's own camera re-centers at its own speed.", MT_CTRL, MS_BTN, 4, LV_BASIC, 0, 1.5f, "%.2f s")},
     {"third_person_follow", TN(tpRc), SB_OLD, 1, 0, 0, 1, SF_ONOFF},                        // now [move] feature_recenter
     // ---- [move] ----
     {"back_speed", TN(backSpeed), SB_M1, 100, 0, 10, 100, 0, nullptr, 0,
@@ -260,8 +263,8 @@ const Setting SET[] = {
     {"invert_left_right", TN(invertX), SB_L2, 1, 0, 0, 1, SF_ONOFF, nullptr, 0,
      Tk("Invert left / right", "Right stick and mouse: right turns left, left turns right. Every camera, as Invert up / down.", MT_CTRL, MS_STICK, 3, LV_BASIC)},
     // 1.12.191 (GameBanana request: looking fast, aiming slow): every aim (bow, slingshot, hookshot, boomerang)
-    {"aim_speed", TN(aimSpeed), SB_L2, 100, 0, 10, 200, 0, nullptr, 0,
-     Pct("Aim speed", "How fast the right stick and the mouse turn while aiming, in % of the normal speed. Lower = finer aiming; looking around stays as it is.", MT_START, MS_MAIN, 4, LV_BASIC, 10, 200)},
+    {"aim_speed", TN(aimSpeed), SB_L2, 100, 0, 10, 100, 0, nullptr, 0,
+     Pct("Aim speed", "How fast the right stick and the mouse turn while aiming, in % of the normal speed. Lower = finer aiming; 100 % = the game's own aim speed (its top). Looking around (Look speed, the C-up view) stays as it is.", MT_START, MS_MAIN, 4, LV_BASIC, 10, 100)},
     {"head_bob", TN(headBob), SB_L2, 100, 0, 0, 100, 0, nullptr, 0,
      Tp(Pct("Head bob", "How much the camera bobs with his steps. 0 = steady.", MT_START, MS_MAIN, 5, LV_BASIC), TN(t3HeadBob))},                                       // %
     {"level_horizon", TN(noRoll), SB_L2, 1, 0, 0, 1, 0, nullptr, 0,

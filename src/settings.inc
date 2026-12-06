@@ -167,7 +167,8 @@ size_t SettingsText(char* buf, size_t cap, int parts = SP_ALL, u64* hash = nullp
     // 1.12.128: the camera distance control (its button and push time: [buttons] zoom)
     o.S("# zoom_speed: m/s, the stick changing the camera distance; zoom_wheel: 1 = the mouse wheel changes it, zoom_wheel_step:\n"
         "# m per notch; zoom_first_person: 1 = all the way in goes to first person (out leaves it); zoom_min / zoom_max: m;\n"
-        "# zoom_stick: % of the right stick's way down that leaves first person (the zoom itself starts at once)\n");
+        "# zoom_stick: % of the right stick's way down that leaves first person (the zoom itself starts at once)\n"
+        "# recenter_time: s, the re-center button turning the mod's view behind him (0 = at once)\n");
     PutBlock(o, SB_V6);
     o.S("crosshair_color =");
     for (int i = 0; i < 4; i++) { o.S(" "); PutF(o, static_cast<float>(static_cast<int>(g_view.crossCol[i] * 255 + 0.5f))); }
@@ -299,7 +300,7 @@ size_t SettingsText(char* buf, size_t cap, int parts = SP_ALL, u64* hash = nullp
         }
         for (int f = 0; f < PF_COUNT; f++) {  // a glide softness of General (< 0): no line (1.12.131: was f < PF_OG)
             const Prof& gp = g_grp[a][g];      // 1.12.121: a Neck range < 0 (the base one) neither
-            if (f == PF_OG && gp.og == OG_MOD) continue;  // 1.12.131: Game's camera only when on
+            if (f == PF_OG && gp.og == DefaultProf(g).og) continue;  // 1.12.131: Game's camera only when on; (2026-12-06) only when not the group's default (cutscenes: on)
             if (f == PF_STEER && gp.steer == ST_AUTO) continue;  // 1.12.138: Steering only when set
             if ((f == PF_GS && gp.gS < 0) || (f == PF_GE && gp.gE < 0) || (f == PF_NY && gp.nY < 0) || (f == PF_NU && gp.nU < 0) || (f == PF_ND && gp.nD < 0) || (f == PF_NR && gp.nR < 0)) continue;
             PutField(o, gp, f);

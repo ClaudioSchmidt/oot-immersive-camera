@@ -22,13 +22,23 @@ testlist() {   # h = hooked (calc, link, view, pcam: prologue checked), then the
     M=0x80020000
     for o in 0x2af7f0 0x2c215e0 0x4c48c0 0x624c80 0x37b9cc0 0x37ba100 0xe27130 0xe1f170 0x4aaa80 0x4aa890 0xc025d0; do printf 'h%x ' $((M + o)); done
     for o in 0x3ad0d50 0x4f8e00 0x9d7160 0x3c42800 0x3c427f0 0x3c42830 0x4c5fc0; do printf '%x ' $((M + o)); done
-    printf '@hos_mouse_camera @hos_oot_fov'
+    # the port's own functions hs_rt.cpp hooks, as it picks them: the old names first, else Longshot nightly's (Rust names
+    # with the crate hash of nightly-1179, see hs_rt.cpp SYM_*); a port with neither runs without (logged), not checked
+    S=$(nm "$1" 2>/dev/null | awk '{print $NF}' | grep -xE 'hos_mouse_camera|hos_oot_fov|hos_mouse_take|hos_mouse_cam_ran|_RNvNtNtCs9ufMulZCz3R_9game_core6camera(5mouse6update|4lens7lens_by)')
+    has() { echo "$S" | grep -qx "$1"; }
+    if has hos_mouse_camera; then printf '@hos_mouse_camera '
+    elif has _RNvNtNtCs9ufMulZCz3R_9game_core6camera5mouse6update; then printf '@_RNvNtNtCs9ufMulZCz3R_9game_core6camera5mouse6update @hos_mouse_cam_ran '
+    else echo "testlist: no mouse camera to hook in $1 (first person: the mouse is the right stick)" >&2; fi
+    if has hos_oot_fov; then printf '@hos_oot_fov '
+    elif has _RNvNtNtCs9ufMulZCz3R_9game_core6camera4lens7lens_by; then printf '@_RNvNtNtCs9ufMulZCz3R_9game_core6camera4lens7lens_by '
+    else echo "testlist: no field of view hook in $1 (the port's Field of view, if any, also scales first person)" >&2; fi
+    if has hos_mouse_take; then printf '@hos_mouse_take'; else echo "testlist: no hos_mouse_take in $1 (no aim mouse loop)" >&2; fi
 }
 if [ "$1" = test ]; then
-    exec sh "$HSML/build.sh" test $(testlist)
+    exec sh "$HSML/build.sh" test $(testlist "${HOOKSHOT_EXE:-D:/Gaming/EmulationLibrary/Switch 2/Ocarina of Time Remake/windows/ports/Hookshot/bin/hookshot.exe}")   # (HSML's default exe)
 fi
-if [ "$1" = linux-test ]; then   # (+ hos_mouse_take, which hs_rt.cpp also hooks)
-    exec sh "$HSML/build.sh" linux test $(testlist) @hos_mouse_take
+if [ "$1" = linux-test ]; then
+    exec sh "$HSML/build.sh" linux test $(testlist "${HOOKSHOT_ELF:-$HOME/hs/out/bin/hookshot}")
 fi
 if [ "$1" = linux ]; then
     L=../out/linux; OBJ=../build/linux-imgui; mkdir -p $L $OBJ

@@ -107,7 +107,7 @@ extern volatile bool g_sprintOn;  // sprint.inc (1.12.155: MoveScale)
 inline int LookInvert() { return (g_tune.invertX != 0 ? 1 : 0) | (g_tune.invertY != 0 ? 2 : 0); }
 inline s32 NegStick(s32 v) { return v <= -32767 ? 32767 : -v; }
 // 1.12.191: Aim speed: the right stick's share the game gets while aiming (1 = as it is)
-inline float AimStickScale() { return s.ranged && s.link ? fminf(fmaxf(g_tune.aimSpeed, 0.1f), 2.f) : 1.f; }
+inline float AimStickScale() { return s.ranged && s.link ? fminf(fmaxf(g_tune.aimSpeed, 0.1f), 1.f) : 1.f; }
 inline s32 ScaleStick(s32 v, float k) { float f = static_cast<float>(v) * k; return static_cast<s32>(fminf(fmaxf(f, -32767.f), 32767.f)); }
 [[maybe_unused]] float MoveScale(float lx, float ly, u64 buttons) {  // Switch: OnNpadLoop (1.12.9)
     static bool rollWas;

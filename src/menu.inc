@@ -121,7 +121,7 @@ const char* const GROUP_HELP[HF_COUNT] = {"Rolls, flips, side hops, slipping dow
     "Idle animations (standing still for a while).", "Basic movement: standing, walking, running, stopping, turning.",
     "Aiming bow, slingshot, hookshot, boomerang.", "Shield guard while crouching, blocking hits, crouching and crawling.",
     "Talking, events, looking around, being surprised.", "Locking on with ZL, no aiming item out.",
-    "Cutscenes: his body follows the cutscene.",
+    "Cutscenes: the game's own camera by default (Game's camera: on); his body follows the cutscene.",
     "Every other action."};  // 1.12.80 (menu v2): plain words
 // 1.10.53: menu order: basic movement and aiming first
 const int GROUP_ORDER[HF_COUNT] = {HF_MOVE, HF_AIM, HF_ROLL, HF_SPIN, HF_DAMAGE, HF_SLASH, HF_HAMMER, HF_MAGIC, HF_BOTTLE,
@@ -875,13 +875,16 @@ void TabCamera() {
     hsk::Section("Third person camera");
     {
         // 1.12.160 (15b): per Link by the header like every row (its "Apply to both Links" tick and Young | Adult columns gone)
-        bool tp = g_fpMode == FM_IMM && g_mv == 1, gcam = g_tune.tpGame != 0;  // 1.12.148: + Third person chosen above
-        if (g_fpMode != FM_IMM) hsk::Tip("Used with View: Immersive Camera.");   // (user 2026-11-26: the head's tooltip, no text line)
-        else if (!g_mv) hsk::Tip("Third Person only: choose Third Person at the top.");
+        // (user 2026-12-06, GameBanana feedback): Original Style / Default Game Camera: the game's camera's own rows
+        // (distance, height, side, tilt; its field of view not yet), as the Debug choice "the game's" in Immersive Camera
+        bool og = g_fpMode != FM_IMM, tp = g_mv == 1, gcam = og || g_tune.tpGame != 0;  // 1.12.148: + Third person chosen above
+        if (!g_mv) hsk::Tip("Third Person only: choose Third Person at the top.");   // (user 2026-11-26: the head's tooltip, no text line)
+        else if (og) hsk::Tip("Original Style / Default Game Camera: these move the game's own camera.");
         if (!tp) ImGui::BeginDisabled();
-        if (gcam) hsk::Hint("Debug: Third person camera = the game's.");
+        if (!og && gcam) hsk::Hint("Debug: Third person camera = the game's.");
         if (BeginCols("tpc")) {
-            if (gcam) SetRows(MT_CAMERA, MS_GCAM);
+            if (og) SetRows(MT_CAMERA, MS_GCAM, 0, 4);   // field of view: proposed (Hookshot's own FOV hook, hs_rt D_fov)
+            else if (gcam) SetRows(MT_CAMERA, MS_GCAM);
             else {
                 // (user 2026-11-25) "On ground" and, below it in the same columns, "On horse": its tick and its own values
                 // (greyed while the tick is off: on the horse the camera is then the same as on the ground)
@@ -1080,8 +1083,8 @@ void TabCtrl() {
     // 1.12.156 (user): nothing bound by default except the menu. 1.12.167 (user): the shipped defaults
     if (!g_sprintOk) hsk::Hint("Sprint: not found in this game build, the binding does nothing.");
     if (BeginCols("cbtn")) {
-        SetRows(MT_CTRL, MS_BTN);  // walk button speed
         WalkRows();                // 1.12.141 / 1.12.156: the three walk speeds
+        SetRows(MT_CTRL, MS_BTN);  // (2026-12-06) Re-center time (the walk speeds are cells: WalkRows)
         EndCols();
     }
     if (BeginSec("Sticks", MT_CTRL, MS_STICK, 0, false)) {

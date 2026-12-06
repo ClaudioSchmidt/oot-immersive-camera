@@ -47,7 +47,7 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
         if (AimMouseScale(&mY, &mP)) { s.alMY = mY; s.alMP = mP; s.alML = true; }
         else { s.alMY = -g_tune.aimLoopSens; s.alMP = g_tune.aimLoopSens; s.alML = false; }
         // 1.12.191 Aim speed: the mouse's turn while aiming too
-        { float k = fminf(fmaxf(g_tune.aimSpeed, 0.1f), 2.f); s.alMY *= k; s.alMP *= k; }
+        { float k = fminf(fmaxf(g_tune.aimSpeed, 0.1f), 1.f); s.alMY *= k; s.alMP *= k; }
         s.alYaw = Wrap(s.alYaw + lmdx * s.alMY * PI / 180);   // mouse right = right turn = smaller yaw
         // 1.12.151: the shot offset (right = smaller yaw): the game's aim camera (the shot) goes there, the view stays on s.alYaw
         float offR = g_tune.aimShotRight * PI / 180;
@@ -197,4 +197,36 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
         }
     }
     return aimed;
+}
+
+// GameBanana feedback 2026-12-06 (Aim speed seemed to do nothing, Look speed changed the aim instead): what the aim
+// speed does while an aiming item is out. The scale only applies while the mod counts it as aiming (s.ranged); the view
+// then shows the game's aim (src aim) and Look speed plays no part. If the view is your look (src your look / glued),
+// Look speed turns it. A line at each change of that state (always), then every 30th view while it holds (log=1).
+// Stick values: what the game gets (k x the stick, capped at full: above 100 % only a part push turns faster)
+void AimSpeedNote(const Pad& pad, float gameYaw, const char* cam) {
+    static int keyWas = -1; static u32 n; static float gyWas, vyWas; static u64 tWas;
+    bool itemOut = s.ranged || s.aimAir || s.airAim || g_core.mode == CM_AIM || (s.clipItem >= 0 && !s.zl);
+    u64 now = Ticks();
+    float dt = tWas ? static_cast<float>(now - tWas) / static_cast<float>(TickFreq()) : 0.f;
+    float gRate = dt > 0 ? Wrap(gameYaw - gyWas) / dt : 0.f, vRate = dt > 0 ? Wrap(s.shownYaw - vyWas) / dt : 0.f;
+    gyWas = gameYaw; vyWas = s.shownYaw; tWas = now;
+    if (!itemOut) {
+        if (keyWas > 0) FP_LOG("[oot_first_person] aim speed: no aiming item out (as %s)", s.asName ? s.asName : "-");
+        keyWas = 0; return;
+    }
+    float k = AimStickScale(), kSet = fminf(fmaxf(g_tune.aimSpeed, 0.1f), 1.f);
+    int src = g_cl.ok ? g_cl.src : -1;
+    int key = 1 + (s.ranged ? 2 : 0) + (k != 1.f ? 4 : 0) + (src + 1) * 8 + (s.special ? 64 : 0);
+    bool change = key != keyWas;
+    keyWas = key;
+    if (!change && (g_tune.log == 0 || ++n % 30 != 0)) return;
+    float gx = fminf(fmaxf(pad.rx * k, -1.f), 1.f), gy = fminf(fmaxf(pad.ry * k, -1.f), 1.f);
+    FP_LOG("[oot_first_person] aim speed%s: %s %.0f %% (set %.0f %%) | ranged %d flag %d/%d airAim %d special %d aimGame %d item %d clip %d "
+           "| mode %s src %s cam %s as %s | stick %.2f %.2f -> game %.2f %.2f%s | game yaw %.0f deg/s view %.0f deg/s | look speed %.3f %.3f rad",
+           change ? " (change)" : "", k != 1.f ? "applied" : s.ranged ? "100 %, nothing to scale" : "NOT applied (not aiming for the mod)",
+           k * 100, kSet * 100, s.ranged, AimFlagOn(), s.isAim, s.airAim, s.special, g_tune.aimGame != 0, s.item, s.clipItem,
+           CORE_MODE[g_core.mode].name, src >= 0 ? CS_NAME[src] : "-", cam, s.asName ? s.asName : "-", pad.rx, pad.ry, gx, gy,
+           fabsf(pad.rx * k) > 1.f || fabsf(pad.ry * k) > 1.f ? " (capped at full)" : "", gRate * 180 / PI, vRate * 180 / PI,
+           TV(V_TURN), TV(V_PITCH));
 }

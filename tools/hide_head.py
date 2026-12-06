@@ -64,6 +64,74 @@ def find_romfs_above():
         d = up
 
 
+def launcher_profile():
+    """Longshot's launcher layout (nightlies, 2026-12): <version>\\Longshot.exe, <version>\\profile\\profile.json and the
+    game folder <version>\\builds\\<name>. There the game reads romfs mods from profile\\mods only (HSML still loads the
+    DLLs from the game folder's mods). -> the profile folder when this tool runs in such a game folder, else None."""
+    if os.path.basename(HERE).lower() != 'head-patch':
+        return None
+    game = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # head-patch -> <mod> -> mods -> game folder
+    if os.path.basename(os.path.dirname(game)).lower() != 'builds':
+        return None
+    prof = os.path.join(os.path.dirname(os.path.dirname(game)), 'profile')
+    return prof if os.path.isfile(os.path.join(prof, 'profile.json')) else None
+
+
+NUP_TMP = []   # a romfs this run unpacked from a .nup: deleted at the end
+
+
+def romfs_of_profile(prof):
+    """The game the launcher built from (profile.json's "game"): a dump folder's romfs, or a .nup unpacked with the
+    version's own Longshot.exe extract-romfs into a folder that is deleted again at the end. -> (romfs, how) or None."""
+    try:
+        game = json.load(open(os.path.join(prof, 'profile.json'), encoding='utf-8')).get('game')
+    except (OSError, ValueError):
+        return None
+    if not game:
+        return None
+    if os.path.isdir(game):
+        for d in (os.path.join(game, 'romfs'), game):
+            if is_romfs(d):
+                return d, "the launcher's game folder (profile.json)"
+        return None
+    if not os.path.isfile(game):
+        return None
+    import shutil, subprocess
+    exe = os.path.join(os.path.dirname(prof), 'Longshot.exe')
+    if not os.path.isfile(exe):
+        raise Stop(f'Your game is the .nup file {game}, and the Longshot.exe that unpacks it was not found in '
+                   f'{os.path.dirname(prof)}. Run again with --romfs "<a folder with the game\'s romfs>".')
+    tmp = os.path.join(os.path.dirname(prof), 'hide-head-romfs-tmp')
+    need = 30 * 1024 ** 3
+    free = shutil.disk_usage(os.path.dirname(prof)).free
+    say(f'Your game is a .nup file:\n  {game}\nThe tool needs a few of its files, and Longshot can only unpack all of them '
+        f'(about 26 GB) into\n  {tmp}\nThe folder is deleted again when the tool ends.')
+    if free < need:
+        raise Stop(f'Only {free / 1024 ** 3:.0f} GB are free on that drive (30 GB needed). Free some space, or unpack it '
+                   f'yourself elsewhere:\n    "{exe}" extract-romfs --game "{game}" --out "<folder>"\nthen run again with '
+                   '--romfs "<folder>".')
+    if not sys.stdin or not sys.stdin.isatty():
+        raise Stop(f'Unpacking needs your OK: run this tool in a window, or unpack it yourself:\n    "{exe}" extract-romfs '
+                   f'--game "{game}" --out "<folder>"\nthen run again with --romfs "<folder>".')
+    try:
+        ok = input('Unpack it now? (y/n): ').strip().lower()
+    except EOFError:
+        ok = ''
+    if ok not in ('y', 'yes', 'j', 'ja'):
+        raise Stop('Nothing unpacked, nothing written.')
+    if os.path.exists(tmp):
+        shutil.rmtree(tmp)
+    NUP_TMP.append(tmp)
+    say('Unpacking (a few minutes) ...')
+    r = subprocess.run([exe, 'extract-romfs', '--game', game, '--out', tmp])
+    if r.returncode != 0:
+        raise Stop(f'Longshot.exe extract-romfs ended with exit {r.returncode}. Nothing was written.')
+    for d in (os.path.join(tmp, 'romfs'), tmp):
+        if is_romfs(d):
+            return d, 'unpacked from your .nup'
+    raise Stop(f'The unpacked folder {tmp} holds no romfs (Model, Pack, System). Nothing was written.')
+
+
 def clean_path(s):
     return s.strip().strip('"').strip("'").strip()
 
@@ -76,6 +144,11 @@ def resolve_romfs(arg):
     else:
         d = find_romfs_above()
         how = 'found next to the mods folder'
+        prof = None if d else launcher_profile()
+        if prof:
+            found = romfs_of_profile(prof)
+            if found:
+                d, how = found
         if not d:
             if not sys.stdin or not sys.stdin.isatty():
                 raise Stop('Could not find the game files by itself. Run again and add --romfs "<your romfs folder>".')
@@ -103,6 +176,9 @@ def under(child, parent):
 
 
 def default_out():
+    prof = launcher_profile()
+    if prof:   # the launcher's game reads romfs mods from profile\mods\<mod>\romfs only
+        return os.path.join(prof, 'mods', os.path.basename(os.path.dirname(HERE)), 'romfs')
     if os.path.basename(HERE).lower() == 'head-patch':
         return os.path.join(os.path.dirname(HERE), 'romfs')
     return os.path.join(HERE, 'output', 'romfs')
@@ -307,6 +383,11 @@ def main():
     except KeyboardInterrupt:
         say('\nStopped.')
         return 1
+    finally:
+        for tmp in NUP_TMP:   # the romfs unpacked from a .nup (about 26 GB)
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+            say(f'Deleted the unpacked copy {tmp}' if not os.path.exists(tmp) else f'Could not delete {tmp}: delete it yourself.')
     return 0
 
 

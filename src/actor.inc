@@ -114,6 +114,9 @@ void RideStep(uintptr_t actor, const char* as) {
     s.riding = ride; s.rideMove = mv; s.rideDirOk = dirOk;
 }
 void SprintStep(uintptr_t actor);  // sprint.inc (1.12.113)
+// GameBanana feedback 2026-12-06: Default Game Camera (the mod's view off) with an Aim speed other than 100 %: the aim
+// detection runs so the npad hooks can scale the stick while aiming
+bool AimSpeedGame() { return g_fpMode == FM_GAME && g_tune.aimSpeed != 1.f; }
 void OnActor(uintptr_t actor) {
     if (!IsLink(actor)) return;
     s.link = actor;
@@ -122,6 +125,7 @@ void OnActor(uintptr_t actor) {
     SprintStep(actor);  // 1.12.113: any View, first person on or off
     if (Runs() && s.lookOk) { StickNow(); Trace('A'); }  // this update's stick, before the facing logic here and RootTurn (CalcHook)
     else if (g_fpMode == FM_ORIGINAL || g_fpMode == FM_IMM) StickNow();  // 1.10.63: ZL for the aim switch while first person is off (menu v2 step 6: not in First person / Game's own camera)
+    else if (AimSpeedGame()) StickNow();  // GameBanana feedback 2026-12-06: Aim speed in Default Game Camera needs ZL too (the aim detection below)
     {   // 1.12.33 zlFace: ZL down -> his facing and drawn body = the view, so the lock-on starts where you look
         static bool zlWas = false;
         // 1.12.129 (user): also under head motion added in basic movement (AddWalk)
@@ -133,7 +137,10 @@ void OnActor(uintptr_t actor) {
         }
         zlWas = s.zl;
     }
-    if (s.on || s.gcForce || g_tune.log != 0 || g_fpMode == FM_ORIGINAL || g_fpMode == FM_IMM || MenuOpen()) {  // 1.12.131: gcForce (its end)
+    // GameBanana feedback 2026-12-06 (Aim speed had no effect): in Default Game Camera with first person off the aim
+    // detection below (s.ranged) only ran with log on, so the npad scale (AimStickScale) never saw an aim there; it runs
+    // now whenever Aim speed is not 100 % (the same read-only code as in the other Views with first person off)
+    if (s.on || s.gcForce || g_tune.log != 0 || g_fpMode == FM_ORIGINAL || g_fpMode == FM_IMM || AimSpeedGame() || MenuOpen()) {  // 1.12.131: gcForce (its end)
         const char* as = BodyState(actor);
         // 1.12.120: s.asName always (the ragdoll checks use it; it was set only with log on, so they worked only while
         // recording); log=1: every change of his body state, first person on or off

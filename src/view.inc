@@ -209,7 +209,7 @@ void OurView(uintptr_t view, const Pad& raw) {
     MouseLook(&mouseY, &mouseP);
     if (MenuOpen()) mouseY = mouseP = 0;
     s.trRx = pad.rx; s.trRy = pad.ry; s.trMouseY = mouseY;  // 1.12.17 (step-up fast turn): per-view in the trace rows
-    if (s.link) { CoreLook(mat, pad, mouseY, mouseP, gameYaw); return; }
+    if (s.link) { CoreLook(mat, pad, mouseY, mouseP, gameYaw); AimSpeedNote(pad, gameYaw, "ours"); return; }  // (GameBanana feedback 2026-12-06: aim speed log)
     // his actor not known yet (the first views after a load): your look from the stick / mouse alone; the look core
     // starts from it once he is there
     g_cl.ok = false;
@@ -422,7 +422,7 @@ void OnView(uintptr_t mgr, uintptr_t view) {
         // in Guard / Target / talk the view is anchored on him already: nothing to do. Our view off: the game's (R3 sent)
         if (rcFire) {
             if (!s.on) { RcSend(); FP_LOG("[oot_first_person] re-center: the game's camera (R3 sent)"); }
-            else if (g_cl.ok && CoreWorld(g_cl.src, g_core.mode)) { s.rcBtn = true; FP_LOG("[oot_first_person] re-center: ours, toward his facing"); }
+            else if (g_cl.ok && CoreWorld(g_cl.src, g_core.mode)) { s.rcBtn = true; s.rcBtnEl = 0; FP_LOG("[oot_first_person] re-center: ours, toward his facing in %.2f s", static_cast<double>(fmaxf(g_tune.rcBtnTime, 0.f))); }
             else FP_LOG("[oot_first_person] re-center: not now (the view follows him already in this mode)");
         }
         MenuFrame();  // 1.12.117: Switch: the menu's frame (its input, ImGui, the painter); Hookshot draws at present
@@ -573,9 +573,12 @@ void OnView(uintptr_t mgr, uintptr_t view) {
             FP_LOG("[oot_first_person] game camera third person %s: %s", gc ? "start" : "end", gc ? (s.fpW > 0 ? "first person off, glide out" : "chosen")
                    : s.on ? (swBtn ? "button" : "aim") : "view / camera choice changed");
         gcWas = gc;
-        s.gcShownWas = s.gcShown; s.gcShown = gc ? 2 : GcDistOn() ? 1 : 0;  // 1.12.193
-        if (gc) { GcLook(P<const float>(view + 0x08), pad, now); GcView(P<float>(view + 0x08)); }
-        else if (GcDistOn()) GcView(P<float>(view + 0x08), false);  // 1.12.169: the zoom's distance below the game's ~2 m
+        // (user 2026-12-06, GameBanana feedback): Original Style / Default Game Camera take the Third person camera's height,
+        // side and tilt too (were: the zoom's distance only, GcView full = false)
+        s.gcShownWas = s.gcShown; s.gcShown = gc || GcDistOn() ? 2 : 0;  // 1.12.193
+        if (gc) { GcLook(P<const float>(view + 0x08), pad, now); AimSpeedNote(pad, s.look, "game camera"); GcView(P<float>(view + 0x08)); }
+        else if (GcDistOn()) GcView(P<float>(view + 0x08));  // 1.12.169: the zoom's distance below the game's ~2 m
+        if (!gc && !s.on) { const float* gm = P<const float>(view + 0x08); AimSpeedNote(pad, atan2f(-gm[8], -gm[10]), "game camera (mod view off)"); }
     }
     if (s.talkHold && Runs() && s.link) {  // 1.12.104: the shop's hide bit again, later in the frame (its talk clears it each update)
         u32 fl = Rd<u32>(s.link + 0x518);

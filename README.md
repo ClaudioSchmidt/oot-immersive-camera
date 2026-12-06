@@ -5,7 +5,7 @@ bone, so the view follows his animations; his own body stays visible.
 
 | | |
 |---|---|
-| Version | 0.12.1 |
+| Version | 0.12.2 |
 | Game | OoT (Switch 2) 1.1.1, title 0400486024DEC000 (other builds: the mod stays off) |
 | Runs on | Windows and Linux (the PC ports Hookshot, Longshot, Triforce, ReLink), Switch / emulator |
 | Needs | [HSML](https://github.com/ClaudioSchmidt/hsml) 2.1 on every platform |

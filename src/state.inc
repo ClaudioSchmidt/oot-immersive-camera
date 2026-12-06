@@ -99,6 +99,7 @@ struct {
     // SYNC_RESUME s from where the game left it (syncResT: the tick it resumed); rcBtn: the re-center button asked for
     // our own re-center (our view on), CoreFree runs it
     bool syncPaused, rcBtn; u64 syncResT;
+    float rcBtnEl;  // (2026-12-06) seconds the button's re-center has run (Re-center time: rcBtnTime)
     // 1.12.178: the backflip's start offset of his head from his body (taken out of the glued view so the flip goes
     // straight over)
     bool flipCap; float qFlipOff[4];

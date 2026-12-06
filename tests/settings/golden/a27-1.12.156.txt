@@ -152,6 +152,7 @@ crosshair_size = 5
 # zoom_speed: m/s, the stick changing the camera distance; zoom_wheel: 1 = the mouse wheel changes it, zoom_wheel_step:
 # m per notch; zoom_first_person: 1 = all the way in goes to first person (out leaves it); zoom_min / zoom_max: m;
 # zoom_stick: % of the right stick's way down that leaves first person (the zoom itself starts at once)
+# recenter_time: s, the re-center button turning the mod's view behind him (0 = at once)
 zoom_speed = 3
 zoom_wheel = 1
 zoom_first_person = 1
@@ -159,6 +160,7 @@ zoom_wheel_step = 0.3
 zoom_min = 1
 zoom_max = 6
 zoom_stick = 50
+recenter_time = 0.25
 crosshair_color = 255 255 255 204
 # menu_input: 1 = the controller keeps playing the game while the menu is open, 0 = the game gets no input
 menu_input = 1

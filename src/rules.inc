@@ -481,6 +481,9 @@ Prof DefaultProf(int g) {
     Prof p{1, 1, 1, 0, 0.15f, 0.4f, 0, 0, 0, 0.5f, 0, 0, 1, M_OFF, X_RETURN, L_FREE, E_HEAD, OG_MOD};
     // 1.12.106 (user): fast whole-body actions keep the animation's own head
     p.head = g == HF_ROLL || g == HF_SPIN || g == HF_SLASH || g == HF_DAMAGE || g == HF_JUMP || g == HF_CLIMB || g == HF_SWIM ? HT_ANIM : HT_VIEW;
+    // GameBanana feedback 2026-12-06 ("leave the cinematic scenes vanilla"): cutscenes play on the game's own camera by
+    // default (Game's camera on; Animations > Cutscenes turns it off: the file then says game_camera = off)
+    if (g == HF_CUT) p.og = OG_GAME;
     return p;
 }
 // 1.12.113: group t's lines as they act: its own, else All actions' where that applies (see g_all)
