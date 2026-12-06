@@ -1,4 +1,4 @@
-Immersive Camera 0.12.2 for Linux - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
+Immersive Camera 0.12.3 for Linux - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
 For a PC port's native Linux build (Hookshot, Triforce, Longshot). Needs HSML 2.1 for Linux: https://gamebanana.com/mods/741559
 Tested in WSL with a software renderer (Hookshot v2.3.2, Triforce v0.8.3, Longshot v3.2.0): the mod loads. Not played yet.
 It runs from its settings file, oot_immersive_camera.txt in the game folder (the same file and words as on Windows;

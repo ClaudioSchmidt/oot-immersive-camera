@@ -8,6 +8,7 @@ mod's own romfs folder. Your game files are only read, never changed.
   python hide_head.py --romfs <dir>        # the dumped game's romfs folder (also: drag it onto the .bat)
   python hide_head.py --out <dir>          # write somewhere else
   python hide_head.py --undo               # delete the files this tool wrote
+  python hide_head.py --yes                # a .nup game: unpack it without asking
   python hide_head.py --debug              # show the full error trace
 
 The work is done by head_split.py (see docs/findings/head-split.md in the mod's source).
@@ -64,64 +65,115 @@ def find_romfs_above():
         d = up
 
 
-def launcher_profile():
-    """Longshot's launcher layout (nightlies, 2026-12): <version>\\Longshot.exe, <version>\\profile\\profile.json and the
-    game folder <version>\\builds\\<name>. There the game reads romfs mods from profile\\mods only (HSML still loads the
-    DLLs from the game folder's mods). -> the profile folder when this tool runs in such a game folder, else None."""
+def longshot_version():
+    """Longshot's version folder layout (v4 and the nightlies): <version>\\Longshot.exe and the game folder
+    <version>\\builds\\<name>, this tool in its mods\\<mod>\\head-patch. -> (version folder, its Longshot.exe or None),
+    or None when this tool is not in such a game folder."""
     if os.path.basename(HERE).lower() != 'head-patch':
         return None
     game = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # head-patch -> <mod> -> mods -> game folder
     if os.path.basename(os.path.dirname(game)).lower() != 'builds':
         return None
-    prof = os.path.join(os.path.dirname(os.path.dirname(game)), 'profile')
-    return prof if os.path.isfile(os.path.join(prof, 'profile.json')) else None
+    version = os.path.dirname(os.path.dirname(game))
+    exe = next((os.path.join(version, n) for n in ('Longshot.exe', 'Longshot') if os.path.isfile(os.path.join(version, n))),
+               None)
+    return version, exe
+
+
+PLAY = []   # launcher_play()'s answer, asked once
+
+
+def launcher_play():
+    """The profile Longshot plays and its game copy -> (profile folder, game path or None, Longshot.exe or None), or None.
+    There the game reads romfs mods from the profile's mods folder only (HSML still loads the DLLs from the game folder's
+    mods). Longshot.exe says itself which profile it plays (`info --output json`): the Longshot launcher's startup,
+    current or Default profile (under the launcher's data folder, not beside builds\\), or a standalone copy's
+    profile\\. A Longshot.exe without `info`: <version>\\profile\\profile.json."""
+    if PLAY:
+        return PLAY[0]
+    PLAY.append(None)
+    found = longshot_version()
+    if not found:
+        return None
+    version, exe = found
+    if exe:
+        import subprocess
+        try:
+            r = subprocess.run([exe, 'info', '--output', 'json'], cwd=version, capture_output=True, timeout=120)
+            for line in r.stdout.decode('utf-8', 'replace').splitlines():
+                try:
+                    j = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(j, dict) or j.get('type') != 'info':
+                    continue
+                d = (j.get('profile') or {}).get('dir')
+                if d and os.path.isfile(os.path.join(d, 'profile.json')):
+                    PLAY[0] = (d, (j.get('game') or {}).get('path'), exe)
+                    return PLAY[0]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    prof = os.path.join(version, 'profile')
+    try:
+        game = json.load(open(os.path.join(prof, 'profile.json'), encoding='utf-8-sig')).get('game')
+    except (OSError, ValueError, AttributeError):
+        return None
+    if game and not os.path.isabs(game):
+        game = os.path.join(prof, game)   # (a relative path is the profile folder's)
+    PLAY[0] = (prof, game, exe)
+    return PLAY[0]
+
+
+def launcher_profile():
+    play = launcher_play()
+    return play[0] if play else None
 
 
 NUP_TMP = []   # a romfs this run unpacked from a .nup: deleted at the end
+YES = False    # --yes: unpack a .nup without asking
 
 
-def romfs_of_profile(prof):
-    """The game the launcher built from (profile.json's "game"): a dump folder's romfs, or a .nup unpacked with the
-    version's own Longshot.exe extract-romfs into a folder that is deleted again at the end. -> (romfs, how) or None."""
-    try:
-        game = json.load(open(os.path.join(prof, 'profile.json'), encoding='utf-8')).get('game')
-    except (OSError, ValueError):
-        return None
+def romfs_of_profile(play):
+    """The game Longshot builds from (the profile's "game"): a dump folder's romfs, or a .nup unpacked with the version's
+    own Longshot.exe extract-romfs into a folder that is deleted again at the end. -> (romfs, how) or None."""
+    prof, game, exe = play
     if not game:
         return None
     if os.path.isdir(game):
         for d in (os.path.join(game, 'romfs'), game):
             if is_romfs(d):
-                return d, "the launcher's game folder (profile.json)"
+                return d, 'the game Longshot builds from (its profile)'
         return None
     if not os.path.isfile(game):
         return None
     import shutil, subprocess
-    exe = os.path.join(os.path.dirname(prof), 'Longshot.exe')
-    if not os.path.isfile(exe):
-        raise Stop(f'Your game is the .nup file {game}, and the Longshot.exe that unpacks it was not found in '
-                   f'{os.path.dirname(prof)}. Run again with --romfs "<a folder with the game\'s romfs>".')
-    tmp = os.path.join(os.path.dirname(prof), 'hide-head-romfs-tmp')
+    if not exe:
+        raise Stop(f'Your game is the .nup file {game}, and the Longshot.exe that unpacks it was not found. '
+                   'Run again with --romfs "<a folder with the game\'s romfs>".')
+    base = os.path.dirname(exe)
+    tmp = os.path.join(base, 'hide-head-romfs-tmp')
     need = 30 * 1024 ** 3
-    free = shutil.disk_usage(os.path.dirname(prof)).free
+    free = shutil.disk_usage(base).free
     say(f'Your game is a .nup file:\n  {game}\nThe tool needs a few of its files, and Longshot can only unpack all of them '
         f'(about 26 GB) into\n  {tmp}\nThe folder is deleted again when the tool ends.')
     if free < need:
         raise Stop(f'Only {free / 1024 ** 3:.0f} GB are free on that drive (30 GB needed). Free some space, or unpack it '
                    f'yourself elsewhere:\n    "{exe}" extract-romfs --game "{game}" --out "<folder>"\nthen run again with '
                    '--romfs "<folder>".')
-    if not sys.stdin or not sys.stdin.isatty():
-        raise Stop(f'Unpacking needs your OK: run this tool in a window, or unpack it yourself:\n    "{exe}" extract-romfs '
-                   f'--game "{game}" --out "<folder>"\nthen run again with --romfs "<folder>".')
-    try:
-        ok = input('Unpack it now? (y/n): ').strip().lower()
-    except EOFError:
-        ok = ''
-    if ok not in ('y', 'yes', 'j', 'ja'):
-        raise Stop('Nothing unpacked, nothing written.')
+    if not YES:
+        if not sys.stdin or not sys.stdin.isatty():
+            raise Stop(f'Unpacking needs your OK: run this tool in a window (or add --yes), or unpack it yourself:\n'
+                       f'    "{exe}" extract-romfs --game "{game}" --out "<folder>"\nthen run again with --romfs "<folder>".')
+        try:
+            ok = input('Unpack it now? (y/n): ').strip().lower()
+        except EOFError:
+            ok = ''
+        if ok not in ('y', 'yes', 'j', 'ja'):
+            raise Stop('Nothing unpacked, nothing written.')
     if os.path.exists(tmp):
         shutil.rmtree(tmp)
     NUP_TMP.append(tmp)
+    os.makedirs(tmp)   # (extract-romfs wants its --out folder to exist: "The system cannot find the file specified")
     say('Unpacking (a few minutes) ...')
     r = subprocess.run([exe, 'extract-romfs', '--game', game, '--out', tmp])
     if r.returncode != 0:
@@ -144,9 +196,9 @@ def resolve_romfs(arg):
     else:
         d = find_romfs_above()
         how = 'found next to the mods folder'
-        prof = None if d else launcher_profile()
-        if prof:
-            found = romfs_of_profile(prof)
+        play = None if d else launcher_play()
+        if play:
+            found = romfs_of_profile(play)
             if found:
                 d, how = found
         if not d:
@@ -294,6 +346,50 @@ def build(romfs, debug):
     return out
 
 
+def switch_on_in_profile(out_dir):
+    """Longshot v4: a mod folder new to a profile that was built or played starts off ("on": false, "copied": true in
+    profile.json). Switch this mod's folder on with Longshot.exe's own `mod enable` (it records the folder first).
+    -> a line for the user, or None when the output is not a Longshot profile's mods folder."""
+    play = launcher_play()
+    if not play or not play[2]:
+        return None
+    prof, _, exe = play
+    mod_dir = os.path.dirname(out_dir)   # <profile>\mods\<name>\romfs -> <profile>\mods\<name>
+    if not under(mod_dir, os.path.join(prof, 'mods')):
+        return None
+    name = os.path.basename(mod_dir)
+    import re, subprocess
+    ids = ['local/' + name, 'local/' + re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')]
+
+    def state():
+        try:
+            mods = json.load(open(os.path.join(prof, 'profile.json'), encoding='utf-8-sig')).get('mods') or []
+        except (OSError, ValueError, AttributeError):
+            return None
+        for m in mods:
+            if isinstance(m, dict) and (m.get('path') or '').replace('\\', '/').rstrip('/') == 'mods/' + name:
+                return m
+        return None
+
+    m = state()
+    if m and m.get('on', True) is not False:
+        return f'Longshot: "{name}" is on in the profile.'
+    for mod_id in dict.fromkeys(ids):
+        m = state()
+        if m and m.get('on', True) is not False:
+            break
+        try:
+            subprocess.run([exe, '--profile', prof, 'mod', 'enable', (m or {}).get('id') or mod_id],
+                           cwd=os.path.dirname(exe), capture_output=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            break
+    m = state()
+    if m and m.get('on', True) is not False:
+        return f'Longshot: "{name}" switched on in the profile.'
+    return (f'Longshot: switch "{name}" on in the game\'s Mods tab (Insert menu), or run:\n'
+            f'    "{exe}" --profile "{prof}" mod enable "{ids[0]}"')
+
+
 def warn_others(out_dir):
     for n, hits in other_mods(out_dir):
         say(f'WARNING: the mod folder "{n}" also has {", ".join(hits)}. Only one mod\'s copy of a file is used, '
@@ -331,8 +427,11 @@ def main():
     ap.add_argument('--romfs', help='romfs folder of your dumped game (default: found by itself)')
     ap.add_argument('--out', help='where to write (default: the mod\'s romfs folder next to head-patch)')
     ap.add_argument('--undo', action='store_true', help='delete the files this tool wrote')
+    ap.add_argument('--yes', action='store_true', help='unpack a .nup game (about 26 GB, deleted again) without asking')
     ap.add_argument('--debug', action='store_true', help='show the full error trace')
     o = ap.parse_args()
+    global YES
+    YES = o.yes
     out_dir = os.path.abspath(o.out) if o.out else default_out()
     try:
         if o.undo:
@@ -363,6 +462,10 @@ def main():
         else:
             say(f'Already patched, nothing to do. All {len(OUTPUTS)} files in {out_dir} are current.')
         say()
+        on = switch_on_in_profile(out_dir)
+        if on:
+            say(on)
+            say()
         say('Next:  start the game. First person now hides the cap, fringe and earrings.')
         say('Undo:  run this tool again with --undo (or delete the files listed above).')
         warn_others(out_dir)

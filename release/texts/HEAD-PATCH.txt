@@ -16,12 +16,13 @@ PC (Hookshot / Triforce)
 3. Wait for "Done" (or "Already patched"). Start the game.
 
 PC (Longshot launcher, game folder ...\builds\default)
-The game there reads these files from the profile's mods folder, not the game folder: the tool finds it by itself
-and writes into  <version folder>\profile\mods\Immersive Camera\romfs .
-- Built from a dump: steps 1 to 3 above.
-- Built from a .nup file: the tool offers to unpack it with the launcher's Longshot.exe (about 26 GB, 30 GB free
-  needed, a few minutes) into a temporary folder it deletes again. Or unpack it yourself and pass --romfs:
+Steps 1 to 3 above. The game there reads these files from the profile's mods folder, not the game folder: the tool
+asks Longshot.exe which profile it plays (the launcher's start-up profile, or a copy's profile folder), writes into
+<profile>\mods\Immersive Camera\romfs  and switches it on in that profile.
+- Built from a .nup file: the tool offers to unpack it with Longshot.exe (about 26 GB, 30 GB free needed, a few
+  minutes) into a temporary folder it deletes again. Or unpack it yourself and pass --romfs:
      "<version folder>\Longshot.exe" extract-romfs --game "<your .nup>" --out "<folder>"
+- Another profile: run the tool again after choosing it in the launcher.
 
 SWITCH / EMULATOR
 1. Open the mod folder  immersive-camera\head-patch  on your PC and double-click  "Hide head parts.bat".
@@ -39,4 +40,4 @@ LIMITS
   Player_Adult.pack.zs (for example a mod that changes Link's pack) conflicts: the tool names such mod folders;
   turn one of the two off.
 - Run the tool again after you update the game files or move the mod to another folder.
-- Options: --romfs <folder>, --out <folder>, --debug (full error details).
+- Options: --romfs <folder>, --out <folder>, --yes (unpack a .nup without asking), --debug (full error details).

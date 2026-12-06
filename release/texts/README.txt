@@ -1,4 +1,4 @@
-Immersive Camera 0.12.2 - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
+Immersive Camera 0.12.3 - first and third person camera for Ocarina of Time (Switch 2), game 1.1.1
 Needs HSML 2.1 on every platform (PC ports Hookshot, Longshot, Triforce, ReLink; Switch / emulator): https://gamebanana.com/mods/741559
 Switch / emulator: install HSML once and enable it in the emulator's Add-Ons.
 
