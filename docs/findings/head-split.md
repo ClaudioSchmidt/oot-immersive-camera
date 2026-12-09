@@ -233,3 +233,57 @@ All LOD 0 numbers equal the tables above (which were made before the tool, by `s
   head_split.py moves every Belt_Pattrn triangle with some head weight into the head part (adult 1728 -> 1770, Zora
   1244 -> 1286 at LOD 0; both checks OK). Hood_B / Hood_Base seam (328 / 330: Spine_2, Neck, collar bones) stays: it
   is the collar. Goron `Pg_Hood_low1` (`Mt_Leather`, 194 seam) may show the same; untested. In game 2026-11-18: line gone (adult).
+
+## Model mods (Linkle, 2026-12-09; offline only, nothing run in game)
+
+A mod that replaces Link's model (LinkleConversion: Player_Adult, Player_Child, Armor_Adult_Goron = her adult model,
+Player_Adult.pack) and IC's patched copies cannot both win: the game takes one copy per file. hide_head.py now starts
+from the copy the game would use and patches that one:
+
+- **Which copy**: Longshot: the profile's mods that are on, in its order, the later one wins (`mod.toml` `order`
+  schema: "loads after them and wins a file they also have"). Other ports: the folders beside IC's by name, the later
+  wins too (Triforce: LinkleConversion's size table over Immersive Camera's, 2026-12-09; Immersive First Person's over
+  Disable snap-to-target's, 2026-11-20; Hookshot logs the same loader lines: assumed). (fritchii: first wins, line
+  above; its install path is `--install`, not this.)
+- **Check**: the game's files stay pinned by sha256 (1.1.1). A mod's model is checked by structure: `targets_in` picks
+  the TARGETS list whose shapes are all in it (Linkle's Goron file matches Player_Adult's), then split + check as for
+  the game's. Not known -> that model is not patched and any copy of IC's removed (the mod's own model shows).
+- **Linkle's files differ from the game writer's**: `_STR` block size stale (0x83c088 in a 1.5 MB file), string table
+  end odd (Goron copy), parts taken out as one degenerate triangle (Hood_B, Hood_Angin_Parts, Belt_Pattrn; child
+  Head_Band, Angin_Parts_Collar_R): `split(foreign=True)` sets the size again, pads one byte, leaves empty shapes as
+  they are. Her meshes also hold a real (0,0,0) triangle; check() no longer takes it for the no-head placeholder.
+- **Pack**: pack_edit on her pack, only the materials actually split (3 of 6 adult).
+- **Head bones** (user in game 2026-12-09 21:15, Triforce, Hide head preview in third person: only forehead and hair
+  hidden; braids, eyes, lower face, hood stayed): her face, eyes, braids and hood are all in Hood_A (25551 triangles,
+  one material, Mt_Vest); the other meshes are one-triangle stubs. They hang on 98 bones under Head that HEAD does
+  not match (Face_Root, Eyeball_*, Eyelid_*, Lip_*, Cheek_*, Nose, Hair_Root, Ph_FrontHair_*, Ph_BackHair_*,
+  Ph_SideHairAdult_*); Link keeps those in meshes of their own (kind 1 / 2). Mod files: every bone under Head counts
+  (`Res.wide_head`, skeleton parents from the FSKL bone array, stride 0x58, parent at +0x22). Hood_A: head 5775 ->
+  10813, seam 3777 -> 935. Game files: HEAD as before (output byte-identical).
+- **Hood** (user 21:25: all hidden but the upper hood; neck staying is fine): her hood is skinned half to Head, half
+  to Spine_2 (it does not turn with the head), so its triangles are seam. Mod files: a seam triangle with head weight
+  >= 0.25 (`SEAM_CUT_FOREIGN`) goes to the head: +570 (lowest y 1.313; chin 1.36); the neck / collar ring (199 below
+  0.1, y 1.24..1.34) stays. Hood_A head 11383. Child: Angin_Knot_Head_Band all head (5978).
+- **Other meshes** (user 21:35: adult good; young Linkle kept her cap and braids): hers are in Pants_Stitch_low
+  (22152 triangles, 81 % Head_2) and String_Back_1, not in Link's TARGETS. Mod files: `extra_targets` adds every
+  other mesh with head triangles, except names the mod hides at runtime anyway (FACE_PREFIX / HOOD_PREFIX of
+  src/model.inc). Child: Pants_Stitch_low head 21166, String_Back_1 head 695. pack_edit leaves out a material in no
+  group (Player_Adult.pack only).
+- **Young Linkle's own model** (user 21:40: no change for young): her Player_Child.pack's ModelInfo names
+  Model/Npc_Kokiri_WC_002.Player_Linkle_Child.bfres (in her mod; not in the game), so Player_Child.bfres is not drawn
+  (IC log: body shapes Bead, Flower_D, HairBase_Bottom, ...). `extra_sources`: every model a mod's Player_Adult /
+  Player_Child pack names besides OUTPUTS, when a mod ships it, is patched too (Flower_D: cap and front braids, head
+  21166; Bead head 695; HairBase_Bottom is kind 2, hidden at runtime). Its size table entry: floor; no entry: left
+  out. Output / undo: model files in the output not written this run go (the mod ships no romfs).
+- **Size table**: the model mod's own when it ships one (the Linkle in Triforce does, 2026-12-09: 103 entries differ
+  from the game's; the research copy has none), else the game's. Ours must win, so it carries hers: 102 of the 103
+  kept, the 103rd is Player_Adult.pack, raised by us. Entries for her files: at least the new size + the margin.
+- **Order**: Longshot puts a newly added mod after IC, so its files would win. hide_head.py moves IC right after the
+  last mod it took a file from (`Longshot.exe mod order <id> --to N`, 1-based). Other ports: a warning when that mod
+  sorts after IC's folder, with the rename (e.g. `0 LinkleConversion`).
+- Triforce 2026-12-09 21:00 (user): crash 3 s after start in nvwgf2umx.dll (NVIDIA D3D12, from dxgi on an nvoglv64
+  thread), "while it prepared the shaders". That run used none of IC's patched files: LinkleConversion sorts after
+  Immersive Camera, so her models, pack and size table won (log: `rsizetable.zs <- ...\LinkleConversion\...`).
+- Offline: without a model mod, output byte-identical to the previous version (6/6). With Linkle: 6 files, check OK
+  against her files, pack 502 files with only EquipmentUserParam changed. In game: untested (hair / face of hers may
+  need more materials hidden).

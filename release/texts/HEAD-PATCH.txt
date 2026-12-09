@@ -10,8 +10,8 @@ WHAT YOU NEED
   (Python 3.8 to 3.13: also the package zstandard, in a command window:  py -m pip install zstandard)
 - your game version 1.1.1 (other versions are refused, nothing is written)
 
-PC (Hookshot / Triforce)
-1. Unpack the mod into the port folder as usual (the one with romfs and mods).
+PC (Hookshot, Triforce, ReLink, ReKarina, Longshot 3.x)
+1. Install the mod as usual (its files in mods\Immersive Camera\).
 2. Open  mods\Immersive Camera\head-patch  and double-click  "Hide head parts.bat".
 3. Wait for "Done" (or "Already patched"). Start the game.
 
@@ -32,12 +32,18 @@ SWITCH / EMULATOR
 
 UNDO
 Open a command window in the head-patch folder and run:  py hide_head.py --undo
-It deletes exactly the 6 files it wrote (or delete the files listed at the end of the tool's output yourself).
+It deletes the files it wrote (or delete the files listed at the end of the tool's output yourself).
+
+MODEL MODS (for example Linkle)
+Install the model mod first, then run the tool: it patches the model mod's files, so both work.
+Run it again after you add, remove or update such a mod.
+Its folder must load before Immersive Camera. Longshot: the tool moves Immersive Camera after it in the profile.
+Other ports load mod folders by name: the model mod's folder name must sort before "Immersive Camera"
+(rename it, for example "0 LinkleConversion"); the tool says so when it does not.
 
 LIMITS
 - Game version 1.1.1 only.
-- Only one mod's copy of a file is used by the game. Another mod that ships ResourceSizeTable*.rsizetable.zs or
-  Player_Adult.pack.zs (for example a mod that changes Link's pack) conflicts: the tool names such mod folders;
-  turn one of the two off.
+- Two other mods that both ship ResourceSizeTable*.rsizetable.zs or Player_Adult.pack.zs: the game uses one copy
+  only; the tool names such mod folders. Turn one of the two off.
 - Run the tool again after you update the game files or move the mod to another folder.
 - Options: --romfs <folder>, --out <folder>, --yes (unpack a .nup without asking), --debug (full error details).

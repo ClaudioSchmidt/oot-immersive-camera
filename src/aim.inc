@@ -9,6 +9,7 @@ void AimLoopEnd([[maybe_unused]] u64 now) {
     if (s.alOn) { FP_LOG("[oot_first_person] aimloop end after %.2f s (first person off)", static_cast<float>(now - s.alT0) / static_cast<float>(TickFreq())); s.alOn = false; AimStick(0, false); }
 #endif
     if (s.apOn) { FP_LOG("[oot_first_person] aimpitch end (first person off)"); s.apOn = false; AimStickY(0, false); }  // 1.12.189: both platforms
+    s.apDone = false;
 }
 
 bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
@@ -72,13 +73,15 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
         if (g_core.aimLock && AimMouseAvail()) { int dx = 0, dy = 0; AimMouse(&dx, &dy); }
         if (s.alOn) { FP_LOG("[oot_first_person] aimloop end after %.2f s", static_cast<float>(now - s.alT0) / static_cast<float>(TickFreq())); s.alOn = false; }
         AimStick(0, false);
-        if (s.apOn) { FP_LOG("[oot_first_person] aimpitch end (loop off)"); s.apOn = false; }
-        AimStickY(0, false);
+        if (AimMouseAvail()) {   // 1.12.198: without the mouse take (ReKarina) the pitch loop below runs on its own
+            if (s.apOn) { FP_LOG("[oot_first_person] aimpitch end (loop off)"); s.apOn = false; }
+            AimStickY(0, false);
+        }
     }
 #endif
     // 1.12.65 (14e): a target held: the look core shows the game's lock-on aim (CS_GAME), nothing written here
     bool aimNow = g_tune.aimGame != 0 && s.ranged && s.link && !s.special && !g_core.aimLock;
-    if (!aimNow) { aimWas = false; g_cl.aimHold = false; }
+    if (!aimNow) { aimWas = false; g_cl.aimHold = false; s.apDone = false; }
     if (!aimNow && s.apOn) { FP_LOG("[oot_first_person] aimpitch end (no aim)"); s.apOn = false; AimStickY(0, false); }  // 1.12.189 (Switch: no mouse loop block)
     if (aimNow) {
         aimed = true;
@@ -147,26 +150,46 @@ bool AimLook(float* mat, const Pad& pad, u64 now, float gameYaw) {
         // loop, input.inc; no mouse there), and it starts at the view's pitch at the aim start (core aim start, aimP0)
         // when it starts in the aim's first 0.5 s: the game's camera is turned there, the view stays
         bool hookIt = s.item == IT_HOOK || s.clipItem == IT_HOOK;
+        // 1.12.198 (user, ReKarina 2026-12-09: the hookshot aim pulled the view toward the middle, the bow stays where you
+        // look; boomerang alike): a port without the mouse take (ReKarina: its own mouse turns the aim camera) had no
+        // loop at all. There it runs only at the aim's start, to bring the camera to your look; then (reached, 1.2 s, or
+        // you move the stick / mouse) the view follows the camera as before
 #ifdef HOOKSHOT
-        bool loopBase = loopNow;
+        bool seekOnly = !loopNow && !AimMouseAvail();
+        bool loopBase = loopNow || seekOnly;
 #else
+        bool seekOnly = false;
         bool loopBase = true;
 #endif
-        bool pLoop = loopBase && g_tune.aimPitchLoop != 0 && (hookIt || !aimOk) && !c.aimHold;
+        bool pLoop = loopBase && g_tune.aimPitchLoop != 0 && (hookIt || !aimOk) && !c.aimHold && !(seekOnly && s.apDone);
         if (pLoop) {
             float tf = static_cast<float>(TickFreq());
             if (!s.apOn) {
                 bool early = static_cast<float>(now - c.aimT0) / tf < 0.5f;
                 float p0 = early ? fminf(fmaxf(c.aimP0, -70 * PI / 180), 70 * PI / 180) : gpi;
                 s.apOn = true; s.apPit = p0; s.apFace = gpi; s.apTick = now; s.apStuck = 0;
-                FP_LOG("[oot_first_person] aimpitch start as %s item %d clip %d store ok %d cam %.1f from %s %.1f sign %.0f", s.asName ? s.asName : "-", s.item,
-                       s.clipItem, aimOk, gpi * 180 / PI, early ? "your look" : "the camera", p0 * 180 / PI, g_tune.aimPitchSign);
+#ifdef HOOKSHOT
+                if (seekOnly) HsRkMouseMoved();   // its counts from here on
+#endif
+                FP_LOG("[oot_first_person] aimpitch start as %s item %d clip %d store ok %d cam %.1f from %s %.1f sign %.0f%s", s.asName ? s.asName : "-", s.item,
+                       s.clipItem, aimOk, gpi * 180 / PI, early ? "your look" : "the camera", p0 * 180 / PI, g_tune.aimPitchSign,
+                       seekOnly ? " (start only)" : "");
             }
             float pdt = fminf(fmaxf(static_cast<float>(now - s.apTick) / tf, 1 / 240.f), 0.1f);
             float prate = (gpi - s.apFace) / pdt;
             s.apPit = fminf(fmaxf(s.apPit - lmdy * s.alMP * PI / 180, -70 * PI / 180), 70 * PI / 180);   // alMP: deg per count, + = down
             float perr = s.apPit - gpi, pst = 0;
-            if (fabsf(pad.ry) > g_tune.stickDead) { s.apPit = gpi; perr = 0; AimStickY(0, false); s.apStuck = 0; }
+            bool moved = fabsf(pad.ry) > g_tune.stickDead;
+#ifdef HOOKSHOT
+            if (seekOnly && HsRkMouseMoved()) moved = true;
+#endif
+            if (seekOnly && !moved) {
+                const char* why = fabsf(perr) < g_tune.aimLoopDead * PI / 180 && fabsf(prate) < 3.f * PI / 180 ? "reached"
+                                : static_cast<float>(now - c.aimT0) / tf > 1.2f ? "1.2 s" : nullptr;
+                if (why) { s.apDone = true; FP_LOG("[oot_first_person] aimpitch start only: %s (camera %.1f, yours %.1f)", why, gpi * 180 / PI, s.apPit * 180 / PI); }
+            } else if (seekOnly) { s.apDone = true; FP_LOG("[oot_first_person] aimpitch start only: you looked"); }
+            if (moved) { s.apPit = gpi; perr = 0; AimStickY(0, false); s.apStuck = 0; }
+            else if (s.apDone) { s.apPit = gpi; perr = 0; AimStickY(0, false); }
             else {
                 float pu = g_tune.aimLoopK * perr - g_tune.aimLoopD * prate;
                 if (fabsf(perr) < g_tune.aimLoopDead * PI / 180 && fabsf(prate) < 3.f * PI / 180) pu = 0;

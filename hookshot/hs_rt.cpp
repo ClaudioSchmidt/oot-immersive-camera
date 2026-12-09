@@ -112,6 +112,7 @@ bool g_hsPreviewNx;   // (platform_hs.hpp; menu_preview.cpp has it on Windows: t
 #include <cstddef>
 #include <cmath>
 #include "platform_hs.hpp"
+#include "hsml_thunk.hpp"
 
 bool HsFpInit();
 void HsOnActor(uintptr_t actor);
@@ -129,6 +130,7 @@ void PresetDirInit(const char* modDir);
 void HsSettingsParse(const char* text);
 extern const char g_fpDefaultPreset[];   // src/main.cpp FP_DEFAULT_PRESET (1.12.136)
 extern char g_presetDir[];               // the presets folder (PresetDirInit)
+extern const char g_fpVersion[];         // src/main.cpp: FP_RELEASE (build FP_VERSION)
 void HsSettingsSaved();   // 1.12.119: the main file was written (the menu's unsaved mark)
 void HsFpStateBoot(const char* text);   // 1.12.78: the state file (1.12.147: its text, null = none)
 bool HsFpOn();
@@ -429,6 +431,9 @@ void TestPoll() {   // from the npad hook (it runs on the title screen too, the 
 // back cleared (1.10.49 did that here), and a mouse click on the menu is held back from them (1.12.6).
 // States are 0x28 bytes: sampling s64, buttons u64, sticks s32[4], attributes. Our own reads (OwnPad) are not scaled ---
 const u64 F_NPAD[5] = {0x8566b410, 0x8566ac30, 0x8566b500, 0x8566b5f0, 0x8566ad20};
+// F_NPAD is in the SDK module: it moves when a build is made from another exefs (Longshot 4.x builds made by players'
+// launchers, 2026-12), the thunks in main don't. Install looks each one up through its thunk (hsml_thunk.hpp)
+const u64 T_NPAD[5] = {0x83c627f0, 0x83c62800, 0x83c62810, 0x83c62820, 0x83c62830};
 GuestFn o_npad[5];
 template<int K> u64 D_npad(Ctx* c, u64 a, u64 b, u64 d) {
     u64 out = c->x[0], n = c->x[1];  // GetNpadStates(states, count, const NpadIdType& id)
@@ -640,12 +645,88 @@ void D_mcam(u64 cam) {
     }
 }
 
+// ReKarina (2.0.10, no hos_mouse_camera): its mouse camera is runtime/mouse_direct.c, oot_camera_input(ctx), a host
+// call inside the game's camera update (guest ctx in rcx). When the camera fits the view it turns the camera object
+// [x20 + 0xa80] by the mouse's counts, its sensitivity and invert: yaw +0xdb4, pitch +0xd9c, degrees (Hookshot's camera
+// +0x1a4 / +0x18c, 0xc10 further in). In first person that turn goes to our view: measured around the original, then
+// the camera put back (as D_mcam does). Aiming keeps ReKarina's own; third person runs it untouched
+typedef u64 (*RkCamFn)(void* ctx);
+RkCamFn o_rkcam;
+volatile s64* g_rkTotal[2];   // oot_total.0 / .1: ReKarina's mouse counts so far (the log tells "moved, not turned")
+// 1.12.199 (user: the menu's mouse invert did nothing in ReKarina): its camera takes the counts from
+// input_direct_mouse_sample(accept, &dx, &dy) (0 / 0 while its own menu is open). Inside oot_camera_input (t_inRk) they
+// are flipped as D_take flips the port's on the other ports: third person, first person (D_rkcam measures the turn they
+// gave), aiming and its stick emulation alike
+typedef u64 (*RkSampleFn)(u32 accept, int* dx, int* dy);
+RkSampleFn o_rksample;
+thread_local int t_inRk;
+u64 D_rksample(u32 accept, int* dx, int* dy) {
+    u64 r = o_rksample(accept, dx, dy);
+    if (t_inRk && g_state == 1 && !MenuOpen() && dx && dy) {
+        int inv = HsInvert();
+        if (inv & 1) *dx = -*dx;
+        if (inv & 2) *dy = -*dy;
+    }
+    return r;
+}
+u64 D_rkcam(void* ctx) {
+    struct InRk { InRk() { t_inRk++; } ~InRk() { t_inRk--; } } inRk;
+    if (g_state != 1) return o_rkcam(ctx);
+    u64 x20 = static_cast<Ctx*>(ctx)->x[20];
+    u64 cam = x20 ? Rd<u64>(x20 + 0xa80) : 0;
+    s64 c0 = g_rkTotal[0] ? *g_rkTotal[0] : 0, c1 = g_rkTotal[1] ? *g_rkTotal[1] : 0;
+    if (!HsFpOn() || HsAiming() || !cam) {
+        u64 r = o_rkcam(ctx);
+        // 1.12.199: the mouse moved (View follows walk waits after you look, as on the other ports' mouse camera)
+        if (g_rkTotal[0] && (*g_rkTotal[0] != c0 || *g_rkTotal[1] != c1)) g_mouseCamTick = Ticks();
+        // 1.12.199 (user: View follows walk did nothing in ReKarina): the walk follow's yaw for the game's camera, onto its
+        // yaw after ReKarina's own turn (as D_mcam on the other ports; the mouse's turn writes the same field)
+        if (!HsFpOn() && cam) {
+            float t = HsGcTurnTake();
+            if (t != 0) {
+                float* yaw = P<float>(cam + 0xdb4);
+                float y = *yaw + t;
+                if (y > 180) y -= 360; else if (y < -180) y += 360;
+                *yaw = y;
+                static u32 n = 0;
+                if (++n % 20 == 0) HsLog("[oot_first_person] gc follow (ReKarina): yaw + %.2f -> %.2f", t, y);
+            }
+        }
+        return r;
+    }
+    float* yaw = P<float>(cam + 0xdb4); float* pit = P<float>(cam + 0xd9c);
+    float y0 = *yaw, p0 = *pit;
+    // 1.12.198 (user, ReKarina 2026-12-09: talking, the mouse looked up / down only): it turns the camera only while the
+    // camera fits the view shown (view yaw x20 + 0x52c / pitch + 0x528 against the camera's, within a few deg); else the
+    // mouse goes to its stick emulation (oot_inject), which our view never sees (a talk's camera shows another view). In
+    // first person the view is ours: the view's pair is the camera's for the call, put back after
+    float* vy = P<float>(x20 + 0x52c); float* vp = P<float>(x20 + 0x528);
+    float vy0 = *vy, vp0 = *vp;
+    *vy = y0; *vp = p0;
+    u64 r = o_rkcam(ctx);
+    *vy = vy0; *vp = vp0;
+    float dy = *yaw - y0, dp = *pit - p0;
+    if (dy > 180) dy -= 360; else if (dy < -180) dy += 360;
+    *yaw = y0; *pit = p0;
+    if (dy == dy && dp == dp && fabsf(dy) < 180 && fabsf(dp) < 180 && (dy != 0 || dp != 0)) {
+        g_mouseYaw += dy * 0.0174533f;     // camera yaw + = turned left, as our look
+        g_mousePitch -= dp * 0.0174533f;   // camera pitch + = from above, looking down
+        g_mouseCamTick = Ticks();
+        static bool said;
+        if (!said) { said = true; HsLog("mouse: ReKarina's mouse camera turns the first-person view (first turn %.2f / %.2f deg)", dy, dp); }
+    } else if (g_rkTotal[0] && (*g_rkTotal[0] != c0 || *g_rkTotal[1] != c1)) {
+        static u32 n;
+        if (n++ % 600 == 0) HsLog("mouse: moved but ReKarina's camera did not turn in first person (%u times): it took the mouse as the stick (the camera did not fit the view)", n);
+    }
+    return r;
+}
+
 u64 D_link(Ctx* c, u64 a, u64 b, u64 d) {
     if (Ready()) { InHook h(c); HsOnActor(c->x[0]); }
     return o_link(c, a, b, d);
 }
 u64 D_calc(Ctx* c, u64 a, u64 b, u64 d) {
-    if (c->lr != LR_CALC || !Ready()) return o_calc(c, a, b, d);
+    if (c->lr != G(LR_CALC) || !Ready()) return o_calc(c, a, b, d);   // (G: the port's address, hsml_mod.hpp)
     u64 x19 = c->x[19];
     { InHook h(c); HsOnCalc(x19); }
     u64 r = o_calc(c, a, b, d);
@@ -684,7 +765,7 @@ u64 D_sprUpd(Ctx* c, u64 a, u64 b, u64 d) {
 u64 D_sprPre(Ctx* c, u64 a, u64 b, u64 d) {
     u64 lr = c->lr, p = c->x[19];  // x19 (callee-saved): the update's player
     u64 r = o_sprPre(c, a, b, d);
-    if (lr == LR_SPR_PRE && !t_sprWord) t_sprWord = HsSprintSet(p);
+    if (lr == G(LR_SPR_PRE) && !t_sprWord) t_sprWord = HsSprintSet(p);
     return r;
 }
 u64 D_sprKeep(Ctx* c, u64 a, u64 b, u64 d) {
@@ -791,7 +872,17 @@ bool Init(const char* modDir) {
     void* npad[5] = {reinterpret_cast<void*>(D_npad<0>), reinterpret_cast<void*>(D_npad<1>), reinterpret_cast<void*>(D_npad<2>),
                      reinterpret_cast<void*>(D_npad<3>), reinterpret_cast<void*>(D_npad<4>)};
     int nm = 0;
-    for (int i = 0; i < 5; i++) if ((o_npad[i] = HookGuest("npad", F_NPAD[i], npad[i]))) nm++;
+    for (int i = 0; i < 5; i++) {
+        bool moved = false;
+        bool onThunk;
+        u64 g = HsmlBehindThunk(HostOfGuest, T_NPAD[i], F_NPAD[i], &moved, &onThunk);
+        if (!g) { HsLog("npad %d: not found in this build (not through its thunk f_%llx, and f_%llx not taken as a guess)", i,
+                        static_cast<unsigned long long>(T_NPAD[i]), static_cast<unsigned long long>(F_NPAD[i])); continue; }
+        if (onThunk) HsLog("npad %d: on its thunk f_%llx (it looks its target up when it runs)", i, static_cast<unsigned long long>(g));
+        else if (moved) HsLog("npad %d: f_%llx in this build (through its thunk f_%llx; f_%llx where this was made)", i,
+                         static_cast<unsigned long long>(g), static_cast<unsigned long long>(T_NPAD[i]), static_cast<unsigned long long>(F_NPAD[i]));
+        if ((o_npad[i] = HookGuest("npad", g, npad[i]))) nm++;
+    }
     if (nm < 5) HsLog("npad: %d of 5 hooked: the game may still see buttons while the menu is open", nm);
     if (ok) {  // 1.12.113 sprint; 1.12.114: always hooked (HsFpInit, which checks the sprint sites, runs later, on the first
         // game frame: the hooks then did nothing). The detours act only once that check passed (SprintWant: g_sprintOk)
@@ -824,7 +915,18 @@ bool Init(const char* modDir) {
                        ran ? "found but not hooked" : "not found");
         }
         o_mcam = mc ? reinterpret_cast<MouseCamFn>(api->HookHost("immersive-camera", mc, reinterpret_cast<void*>(D_mcam))) : nullptr;
-        if (rustMouse)
+        u64 rk = mc ? 0 : api->HostSym("oot_camera_input");   // ReKarina
+        if (rk) {
+            g_rkTotal[0] = reinterpret_cast<volatile s64*>(api->HostSym("oot_total.0"));
+            g_rkTotal[1] = g_rkTotal[0] ? reinterpret_cast<volatile s64*>(api->HostSym("oot_total.1")) : nullptr;
+            if (!g_rkTotal[1]) g_rkTotal[0] = nullptr;
+            o_rkcam = reinterpret_cast<RkCamFn>(api->HookHost("immersive-camera", rk, reinterpret_cast<void*>(D_rkcam)));
+            u64 smp = o_rkcam ? api->HostSym("input_direct_mouse_sample") : 0;   // 1.12.199: the menu's mouse invert
+            o_rksample = smp ? reinterpret_cast<RkSampleFn>(api->HookHost("immersive-camera", smp, reinterpret_cast<void*>(D_rksample))) : nullptr;
+            HsLog("mouse: %s (counts %s, invert %s, walk follow on its camera)", o_rkcam ? "ReKarina's mouse camera (oot_camera_input) turns the first-person view"
+                                                   : "ReKarina's oot_camera_input not hooked: in first person the mouse does not turn the view",
+                  g_rkTotal[0] ? "seen" : "not seen", o_rksample ? "hooked" : "not hooked (the menu's mouse invert does nothing here)");
+        } else if (rustMouse)
             HsLog("mouse: %s", o_mcam ? "the port's Native mouse camera turns the first-person view (its Mouse camera option on; Longshot's game_core::camera::mouse::update, re-seed through hos_mouse_cam_ran)"
                                       : "game_core::camera::mouse::update not hooked: in first person the mouse works only as the right stick");
         else
@@ -849,7 +951,7 @@ bool Init(const char* modDir) {
                                   : "neither hos_oot_fov nor camera::lens::lens_by found: the port's Field of view (if any) also scales first person");
     }
     if (!ok) g_state = -1;   // the detours that did install only pass through
-    HsLog("1.12.58 (Hookshot): %s", ok ? "hooks installed" : "HOOKS MISSING: off");
+    HsLog("%s (Hookshot): %s", g_fpVersion, ok ? "hooks installed" : "HOOKS MISSING: off");
     return ok;
 }
 
@@ -1015,6 +1117,14 @@ void HsAimMouse(int* dx, int* dy) {   // 1.12.57 (view update): counts since the
     *dx = InterlockedExchange(&g_amDx, 0); *dy = InterlockedExchange(&g_amDy, 0);
 }
 bool HsAimMouseAvail() { return g_takeHooked; }
+bool HsRkMouseMoved() {   // 1.12.198: the aim's start-only pitch loop ends when you move the mouse (aim.inc)
+    static s64 l0, l1;
+    if (!g_rkTotal[0] || !g_rkTotal[1]) return false;
+    s64 a = *g_rkTotal[0], b = *g_rkTotal[1];
+    bool m = a != l0 || b != l1;
+    l0 = a; l1 = b;
+    return m;
+}
 bool HsAimMouseScale(float* yaw, float* pitch) {   // 1.12.65: deg per count as the free look turns (yaw + = left, pitch + = down)
     if (!g_rYawOk) return false;
     *yaw = g_rYaw; *pitch = g_rPitOk ? g_rPit : fabsf(g_rYaw);

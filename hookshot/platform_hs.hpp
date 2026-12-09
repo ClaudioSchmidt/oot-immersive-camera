@@ -33,6 +33,7 @@ bool HsBbBoolHooked();   // 1.12.188
 inline bool BbBoolHooked() { return HsBbBoolHooked(); }
 bool HsAimMouseAvail();   // the mouse take is hooked
 inline bool AimMouseAvail() { return HsAimMouseAvail(); }
+bool HsRkMouseMoved();   // 1.12.198: ReKarina's mouse counts changed since the last call (false on other ports)
 // 1.12.65: the free look's mouse turn, deg per count (yaw + = left, pitch + = down); false until learned
 bool HsAimMouseScale(float* yaw, float* pitch);
 inline bool AimMouseScale(float* yaw, float* pitch) { return HsAimMouseScale(yaw, pitch); }

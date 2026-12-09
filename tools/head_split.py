@@ -124,6 +124,34 @@ class Res:
         n = self.u32(me + 0x2c)
         return list(struct.unpack_from(f'<{n}H', self.d, self.pool + self.u32(me + 0x20)))
 
+    heads = None   # set of bone names that count as head (wide_head()); None: HEAD
+
+    def under_head(self):
+        """names of Head and every bone below it (FSKL bone array +0x10, stride 0x58, parent s16 at +0x22)"""
+        names = self.dic(self.u64(self.skl + 8))
+        arr = self.u64(self.skl + 0x10)
+        if any(self.s(self.u64(arr + 0x58 * i)) != n for i, n in enumerate(names)):
+            raise Bad('skeleton bone array not as known')
+        par = [struct.unpack_from('<h', self.d, arr + 0x58 * i + 0x22)[0] for i in range(len(names))]
+        if 'Head' not in names or par[0] != -1 or any(not -1 <= q < len(names) for q in par):
+            raise Bad('skeleton without Head or parents out of range')
+        out = set()
+        for i in range(len(names)):
+            j, seen = i, 0
+            while j >= 0 and seen <= len(names):
+                if names[j] == 'Head':
+                    out.add(names[i])
+                    break
+                j, seen = par[j], seen + 1
+        return out
+
+    def wide_head(self):
+        """a model mod's file (Linkle 2026-12-09): her face, eyes, braids and hood are in one mesh (Hood_A, 25551 tri,
+        one material) on the face / eye / mouth / hair bones under Head, which Link keeps in meshes of their own (kind 1 /
+        2 at runtime). So every bone under Head counts as head there."""
+        self.heads = self.under_head()
+        return self
+
     def head_weights(self, vi):
         """head weight 0..1 of every vertex of FVTX vi (only the first `skin count` influences count)."""
         d, v = self.d, self.vtx + 0x58 * vi
@@ -174,16 +202,24 @@ class Res:
                 if w:
                     h = ishead.get(i)
                     if h is None:
-                        h = ishead[i] = bool(HEAD.match(bones[self.u16(m2b + 2 * i)]))
+                        b = bones[self.u16(m2b + 2 * i)]
+                        h = ishead[i] = b in self.heads if self.heads is not None else bool(HEAD.match(b))
                     if h:
                         hw += w
             out.append(hw / max(1e-9, sum(ws)))
         return out
 
 
+# a model mod's seam triangles with at least this much head weight go to the head (Linkle 2026-12-09: her hood is
+# skinned half to Head, half to Spine_2; 0.25 takes the hood above the chin, 570 triangles, lowest y 1.313 against the
+# chin's 1.36, and leaves the neck and collar ring)
+SEAM_CUT_FOREIGN = 0.25
+
+
 def classify(res, si, seam_head=False):
     """per LOD: (tunic tris, head tris, seam count) as lists of index triples, original order kept.
-    seam_head: seam triangles (some head weight) go to the head; seam count = how many moved."""
+    seam_head: True: seam triangles (some head weight) go to the head; a number: those with at least that much head
+    weight do; seam count = how many moved."""
     vi = res.u16(res.shp + 0x60 * si + 0x56)
     hw = res.head_weights(vi)
     out = []
@@ -195,7 +231,7 @@ def classify(res, si, seam_head=False):
             h = [hw[first + j] for j in tri]
             if min(h) >= 0.999:
                 head.append(tri)
-            elif seam_head and max(h) > 0.001:
+            elif (seam_head is True and max(h) > 0.001) or (seam_head is not True and seam_head and max(h) >= seam_head):
                 head.append(tri)
                 seam += 1
             else:
@@ -292,10 +328,50 @@ def rlt_decode(entries):
 
 
 # ---------------------------------------------------------------- the split
-def split(src, model, log):
+def targets_in(src, model):
+    """The (mesh, material) pairs to split in this file: the model's own list when all its shapes are there, else the
+    first other list whose shapes all are (a model mod may ship a copy of another model under this name: Linkle's
+    Armor_Adult_Goron is her adult model). -> (list, the model the list is from) or (None, None)."""
+    names = set(Res(src).shape_names())
+    for m in ([model] if model in TARGETS else []) + [k for k in TARGETS if k != model]:
+        if all(f'{mesh}__{mat}' in names for mesh, mat in TARGETS[m]):
+            return TARGETS[m], m
+    return None, None
+
+
+# shapes the mod hides at runtime by name anyway (src/model.inc FACE_PREFIX, HOOD_PREFIX: kind 1 / 2)
+RUNTIME_PREFIX = ('Eye', 'Face_', 'Lower_Eyelid', 'Upper_Eyelid', 'Teeth', 'C_Eye', 'Mouth', 'Tongue', 'Feather', 'Hair')
+
+
+def extra_targets(src, have):
+    """a model mod's other meshes with head triangles (wide_head, SEAM_CUT_FOREIGN), as (mesh, material) pairs, not in
+    `have` and not hidden at runtime by name (Linkle 2026-12-09: young Linkle's braids and cap are in Pants_Stitch_low,
+    22152 triangles, 81 % Head_2)"""
+    res = Res(src).wide_head()
+    names, mats = res.shape_names(), res.mat_names()
+    done = {f'{m}__{t}' for m, t in have}
+    out = []
+    for si, n in enumerate(names):
+        if n in done or n.endswith(SUFFIX) or n.startswith(RUNTIME_PREFIX) or '__' not in n:
+            continue
+        mesh, mat = n.rsplit('__', 1)
+        if mats[res.u16(res.shp + 0x60 * si + 0x52)] != mat:
+            continue
+        if res.u16(res.shp + 0x60 * si + 0x58 + 4) != 0 or any(res.u16(me + 0x34) != 1 for me in res.meshes(si)):
+            continue   # key shapes / several submeshes: not handled by split
+        if any(head for _, head, _ in classify(res, si, SEAM_CUT_FOREIGN)):
+            out.append((mesh, mat))
+    return out
+
+
+def split(src, model, log, targets=None, foreign=False):
+    """foreign: a file from another mod (not the game's own, which head_split_known.json pins): checks that only hold
+    for the game's writer are relaxed where the patcher rewrites the field anyway"""
     res = Res(src)
+    if foreign:
+        res.wide_head()
     d = res.d
-    targets = TARGETS[model]
+    targets = targets or TARGETS[model]
     snames, mnames = res.shape_names(), res.mat_names()
     if res.dic(res.u64(res.mdl + 0x30)) != snames or res.dic(res.u64(res.mdl + 0x40)) != mnames:
         raise Bad('dictionaries not in array order')
@@ -322,7 +398,11 @@ def split(src, model, log):
             and res.secs[5][1] == res.rlt == rt0 + rt_size and res.secs[3][2] == 0 and res.secs[5][2] == 0):
         raise Bad('section layout differs from the known one: ' + str([(hex(s[1]), hex(s[2])) for s in res.secs]))
     if res.u32(res.str0 + 8) != res.rlt - res.str0:
-        raise Bad('_STR block size does not reach _RLT')
+        # (Linkle 2026-12: her models keep the game's _STR size, 0x83c088, in a smaller file; the game does not read it,
+        # the writer below sets it again)
+        if not foreign:
+            raise Bad('_STR block size does not reach _RLT')
+        log(f'  _STR block size {res.u32(res.str0 + 8):#x} stale (another tool wrote the file): set again')
 
     # arrays referenced only from the model
     arrays = {'vtx': (res.vtx, 0x58, res.nvtx), 'shp': (res.shp, 0x60, res.nshp), 'mat': (res.mat, 0xb0, res.nmat)}
@@ -402,7 +482,10 @@ def split(src, model, log):
     # strings: appended to the string table
     nstr = res.u32(res.str0 + 0x10)
     if cpu_end % 2:
-        raise Bad('string table end not 2-aligned')
+        if not foreign:
+            raise Bad('string table end not 2-aligned')
+        out.append(0)   # (another tool's file: the strings appended below start 2-aligned)
+        log('  string table end not 2-aligned (another tool wrote the file): one pad byte')
     strings = {}
 
     def add_str(s):
@@ -425,7 +508,12 @@ def split(src, model, log):
             raise Bad(f'{sname}: material {mnames[mi]}, expected {mat}')
         if res.u16(res.shp + 0x60 * si + 0x58 + 4) != 0:  # key shapes
             raise Bad(f'{sname}: has key shapes')
-        lods = classify(res, si, seam_to_head(sname))
+        if foreign and all(all(ix[t] == ix[t + 1] == ix[t + 2] for t in range(0, len(ix), 3))
+                           for ix in (res.indices(me) for me in res.meshes(si))):
+            # (Linkle 2026-12: Hood_B, Head_Band ... are one degenerate triangle: the mod took the part out)
+            log(f'  {sname}: empty (degenerate triangles only): left as it is')
+            continue
+        lods = classify(res, si, seam_to_head(sname) or (SEAM_CUT_FOREIGN if foreign else False))
         for me in res.meshes(si):
             if res.u16(me + 0x34) != 1:
                 raise Bad(f'{sname}: {res.u16(me + 0x34)} submeshes')
@@ -544,14 +632,19 @@ def split(src, model, log):
             assert len(flat) == n_orig
             struct.pack_into(f'<{n_orig}H', pool, ioff, *flat)
             hcount = len(head) * 3
+            tn = len(tunic) * 3
             if not tunic:
-                raise Bad(f'{sname} LOD {k}: no tunic triangles left')
-            w32(me + 0x2c, len(tunic) * 3)
+                # (Linkle 2026-12: her Hood_B / Head_Band are all on head bones) the whole mesh is head: one degenerate
+                # triangle stays as the tunic part, as an empty head part gets one below
+                struct.pack_into('<3H', pool, ioff, head[0][0], head[0][0], head[0][0])
+                tn = 3
+                log(f'  {sname} LOD {k}: all head: one degenerate triangle stays')
+            w32(me + 0x2c, tn)
             if res.u32(res.u64(me + 0x18)) != n_orig * 2:
                 raise Bad(f'{sname} LOD {k}: buffer size {res.u32(res.u64(me + 0x18))} != {n_orig * 2}')
-            w32(res.u64(me + 0x18), len(tunic) * 6)   # buffer size too (readers take the count from it)
+            w32(res.u64(me + 0x18), tn * 2)   # buffer size too (readers take the count from it)
             sub = res.u64(me)
-            w32(sub + 4, len(tunic) * 3)
+            w32(sub + 4, tn)
             if res.u32(sub) != 0:
                 raise Bad(f'{sname} LOD {k}: submesh offset {res.u32(sub)}')
             # head mesh
@@ -648,9 +741,11 @@ def split(src, model, log):
 
 
 # ---------------------------------------------------------------- verification (independent of the writer's state)
-def check(new, orig, model, log):
+def check(new, orig, model, log, foreign=False):
     """re-parse the written file and compare with the original; raises Bad on any mismatch."""
     a, b = Res(orig), Res(new)
+    if foreign:
+        a.wide_head(); b.wide_head()
     problems = []
     # relocation slots inside their sections, pointers inside the file
     for k, si in b.slots.items():
@@ -707,7 +802,11 @@ def check(new, orig, model, log):
                     problems.append(f'{n} LOD {k}: indices changed')
                 continue
             ih_raw = b.indices(hb[k])
-            ih = [] if ih_raw == [0, 0, 0] else ih_raw   # placeholder: LOD without head triangles
+            # placeholder: LOD without head triangles (the tunic kept all; Linkle's meshes hold a real (0, 0, 0) one)
+            ih = [] if ih_raw == [0, 0, 0] and len(ib) == len(ia) else ih_raw
+            ib_raw = ib
+            if len(ib) == 3 and ib[0] == ib[1] == ib[2] and ih and len(ih) == len(ia):
+                ib = []   # placeholder: the whole mesh is head (a model mod's, see split)
             if b.u32(hb[k] + 0x30) != first:
                 problems.append(f'{hn} LOD {k} first vertex')
             if tri(ia) != sorted(tri(ib) + tri(ih)):
@@ -718,6 +817,10 @@ def check(new, orig, model, log):
             if seam_to_head(n):  # head part: every triangle touches the head; tunic part: none does
                 hfull = all(max(vb[first + j] for j in ih[t:t + 3]) > 0.001 for t in range(0, len(ih), 3))
                 tleft = sum(max(vt[first + j] for j in ib[t:t + 3]) > 0.001 for t in range(0, len(ib), 3))
+            elif foreign:   # head part: all head or at least SEAM_CUT_FOREIGN; tunic part: neither
+                cut = lambda w, t: min(w[first + j] for j in t) >= 0.999 or max(w[first + j] for j in t) >= SEAM_CUT_FOREIGN
+                hfull = all(cut(vb, ih[t:t + 3]) for t in range(0, len(ih), 3))
+                tleft = sum(cut(vt, ib[t:t + 3]) for t in range(0, len(ib), 3))
             else:
                 hfull = all(min(vb[first + j] for j in ih[t:t + 3]) >= 0.999 for t in range(0, len(ih), 3))
                 tleft = sum(min(vt[first + j] for j in ib[t:t + 3]) >= 0.999 for t in range(0, len(ib), 3))
@@ -725,9 +828,9 @@ def check(new, orig, model, log):
             if not hfull or tleft:
                 problems.append(f'{n} LOD {k}: head part not all head ({hfull}) or head left in tunic ({tleft})')
             sub_t, sub_h = b.u64(mb[k]), b.u64(hb[k])
-            if b.u32(sub_t + 4) != len(ib) or b.u32(sub_h + 4) != len(ih_raw):
+            if b.u32(sub_t + 4) != len(ib_raw) or b.u32(sub_h + 4) != len(ih_raw):
                 problems.append(f'{n} LOD {k}: submesh counts')
-            if b.u32(b.u64(mb[k] + 0x18)) != len(ib) * 2 or b.u32(b.u64(hb[k] + 0x18)) != len(ih_raw) * 2 or b.u32(hb[k] + 0x20) % 0x100:
+            if b.u32(b.u64(mb[k] + 0x18)) != len(ib_raw) * 2 or b.u32(b.u64(hb[k] + 0x18)) != len(ih_raw) * 2 or b.u32(hb[k] + 0x20) % 0x100:
                 problems.append(f'{n} LOD {k}: head buffer size / alignment')
             if b.u32(hb[k] + 0x20) + len(ih_raw) * 2 > b.pool_size:
                 problems.append(f'{n} LOD {k}: head indices outside pool')
@@ -796,8 +899,9 @@ def sarc_replace(p, name, new):
     return bytes(out)
 
 
-def pack_edit(src, log):
-    """-> new Player_Adult.pack: each <Mt_X>_Head of Player_Adult goes into the group that holds Mt_X."""
+def pack_edit(src, log, mats=None):   # (mats given: a material in no group is left out)
+    """-> new Player_Adult.pack: each <Mt_X>_Head of Player_Adult goes into the group that holds Mt_X. mats: the
+    materials split (split()'s report; default every one of TARGETS['Player_Adult'])"""
     from hsfmt import sarc_read
     import byml_rw
     files, _ = sarc_read(src)
@@ -807,8 +911,11 @@ def pack_edit(src, log):
         raise Bad('BYML writer does not reproduce the game file')
     groups = root['HiddenMaterialGroupList']
     added = []
-    for _, mat in TARGETS['Player_Adult']:
+    for mat in (mats if mats is not None else [m for _, m in TARGETS['Player_Adult']]):
         g = [x for x in groups if mat in x['MaterialNameList']]
+        if not g and mats is not None:
+            log(f'  {mat}: in no material group: left out')
+            continue
         if len(g) != 1:
             raise Bad(f'{mat}: in {len(g)} material groups')
         if mat + SUFFIX in g[0]['MaterialNameList']:
@@ -827,11 +934,14 @@ def pack_edit(src, log):
     return out, added, (len(raw), len(new))
 
 
-def rstb_edit(zs, romfs, sizes, log):
+def rstb_edit(zs, romfs, sizes, log, comp=None, floor=()):
     """sizes: path (decompressed, as in the table) -> (old file size, new file size). New entry = old entry + growth
-    rounded up to 4 KiB (the game's entries are file size + a margin; the margin is kept)."""
+    rounded up to 4 KiB (the game's entries are file size + a margin; the margin is kept). comp: another mod's table
+    (.zs) to start from instead of the game's. floor: paths whose file is another mod's: the entry is at least the new
+    size rounded up (its table entry may not fit what that mod ships)."""
     from hsfmt import rstb_read, rstb_write, rstb_get, rstb_set
-    comp = open(os.path.join(romfs, *(RSTB + '.zs').split('/')), 'rb').read()
+    if comp is None:
+        comp = open(os.path.join(romfs, *(RSTB + '.zs').split('/')), 'rb').read()
     raw = zs.dec(comp)
     t = rstb_read(raw)
     if rstb_write(t) != raw:
@@ -839,11 +949,16 @@ def rstb_edit(zs, romfs, sizes, log):
     rows = []
     for path, (old, new) in sizes.items():
         cur = rstb_get(t, path)
+        if cur is None and path in floor and path.startswith('Model/'):
+            log(f'  {path}: not in the size table: left out')   # (a mod's own model the table has no entry for)
+            continue
         if cur is None:
             raise Bad(f'{path} not in the size table')
         extra = (RSTB_EXTRA_PACK if path.endswith(".pack") else RSTB_EXTRA_BGYML if path.endswith(".bgyml")
                  else RSTB_EXTRA_MODEL)
         val = cur + align(max(0, new - old), 0x1000) + extra
+        if path in floor:
+            val = max(val, align(new, 0x1000) + extra)
         rstb_set(t, path, val)
         rows.append((path, old, new, cur, val))
         log(f'  {path}: file {old} -> {new} B, table {cur} -> {val}')

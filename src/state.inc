@@ -117,6 +117,7 @@ struct {
     s8 heldItem, heldPose; float heldW;  // 1.12.77 (step 3): the item in his hand (ITEMS, -1 none), the one whose hold pose shows / eases out, its weight
     // (airAim / clipItem, 1.12.49: aim clip in his hand during a jump / side step (no aim state yet), its item)
     bool apOn; float apPit, apFace; u64 apTick, apStuck;  // 1.12.69 hookshot pitch loop: on, our aim pitch (rad, + up), the camera pitch last view, its tick, since when the camera stopped at full stick
+    bool apDone;  // 1.12.198: the start-only loop (no mouse take: ReKarina) brought the camera to your look this aim
     uintptr_t aimBb; s32 aimIdx; volatile bool isAim; bool isAimLog;  // 1.12.188: the game's blackboard bool IsAiming (its blackboard, index, value, last logged)
     bool aimAir;            // 1.10.64: jumped out of an aim: still aiming for the first person mode switch
     bool ranged;            // a ranged item is out (Bow* / Hookshot* / HoldItem / Boomerang*, kept through LockOn*) (1.10.20)

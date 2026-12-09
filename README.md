@@ -5,10 +5,10 @@ bone, so the view follows his animations; his own body stays visible.
 
 | | |
 |---|---|
-| Version | 0.12.3 |
+| Version | 0.12.4 |
 | Game | OoT (Switch 2) 1.1.1, title 0400486024DEC000 (other builds: the mod stays off) |
-| Runs on | Windows and Linux (the PC ports Hookshot, Longshot, Triforce, ReLink), Switch / emulator |
-| Needs | [HSML](https://github.com/ClaudioSchmidt/hsml) 2.1 on every platform |
+| Runs on | Windows and Linux (the PC ports Hookshot, Longshot, Triforce, ReLink, ReKarina), Switch / emulator |
+| Needs | [HSML](https://github.com/ClaudioSchmidt/hsml) 2.1.5 on every platform |
 | Download | [GameBanana](https://gamebanana.com/mods/740689) |
 | License | GPL-2.0 (exlaunch); based on [First Person](https://github.com/Kabosune/oot-remake-modding) 1.2.0 by KaboWabo/Kabosune (MIT) |
 
@@ -25,6 +25,7 @@ Immersive Camera 0.11.0 with HSML 2.1.0, 2026-11-26; Hookshot v3.0.2 2026-11-27.
 | Windows | Longshot | v3.2.0 | yes | yes | yes | yes | yes | yes |
 | Windows | Fritchii | v6.5 | yes | yes | yes | yes | not yet | not yet |
 | Windows | Lichii | build-410 | yes | yes | yes | yes | not yet | not yet |
+| Windows | ReKarina | 2.0.10 | yes | yes | yes | yes | not yet | not yet |
 | Linux | Hookshot | v3.0.2 | yes | not yet | not yet | not yet | not yet | not yet |
 | Linux | Hookshot | v2.3.2 | yes | not yet | not yet | not yet | not yet | not yet |
 | Linux | Triforce | v0.8.3 | yes | not yet | not yet | not yet | not yet | not yet |
@@ -103,7 +104,7 @@ Findings on the game's camera, player and animations: [docs/findings/](docs/find
 |---|---|
 | What | `tools/hide_head.py` splits Link's head parts (cap, fringe, earrings) out of the game's own model files, so the mod can hide them |
 | Files | Nintendo's files are never shipped: the tool reads the user's game (1.1.1 only) and writes 6 patched files into the mod's `romfs` |
-| Needs | Python 3.8+ and `zstandard` |
+| Needs | Python 3.14 (or 3.8+ with `zstandard`) |
 | Undo | `python hide_head.py --undo` |
 | In the zips | PC and Switch (`head-patch\`, steps in `HEAD-PATCH.txt`); not in the Linux zip |
 
